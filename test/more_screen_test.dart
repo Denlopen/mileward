@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,8 +45,9 @@ Future<void> openMoreTab(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('More screen lists vehicles and all menu entries',
-      (tester) async {
+  testWidgets('More screen lists vehicles and all menu entries', (
+    tester,
+  ) async {
     useTallView(tester);
     final db = AppDatabase(NativeDatabase.memory());
     await addHatch(tester, db);
@@ -52,10 +55,8 @@ void main() {
     await openMoreTab(tester);
 
     // Home stays mounted underneath, so look on the More page only.
-    Finder onMore(String text) => find.descendant(
-      of: find.byType(MoreScreen),
-      matching: find.text(text),
-    );
+    Finder onMore(String text) =>
+        find.descendant(of: find.byType(MoreScreen), matching: find.text(text));
     expect(onMore('More'), findsOneWidget);
     expect(onMore('Acme Hatch'), findsOneWidget);
     expect(onMore('ABC 1234'), findsOneWidget);
@@ -76,8 +77,9 @@ void main() {
     await unmount(tester, db);
   });
 
-  testWidgets('More screen asks for a vehicle when there are none',
-      (tester) async {
+  testWidgets('More screen asks for a vehicle when there are none', (
+    tester,
+  ) async {
     final db = AppDatabase(NativeDatabase.memory());
     await pumpScreen(tester, db, const MoreScreen());
 
@@ -87,15 +89,23 @@ void main() {
     await unmount(tester, db);
   });
 
-  testWidgets('Tapping a vehicle tile switches the active vehicle',
-      (tester) async {
+  testWidgets('Tapping a vehicle tile switches the active vehicle', (
+    tester,
+  ) async {
     useTallView(tester);
     final db = AppDatabase(NativeDatabase.memory());
     await addHatch(tester, db);
-    await tester.runAsync(() => db.into(db.vehicles).insert(
-          VehiclesCompanion.insert(
-              make: 'Acme', model: 'Saloon', plate: 'DEF 5678'),
-        ));
+    await tester.runAsync(
+      () => db
+          .into(db.vehicles)
+          .insert(
+            VehiclesCompanion.insert(
+              make: 'Acme',
+              model: 'Saloon',
+              plate: 'DEF 5678',
+            ),
+          ),
+    );
 
     await pumpApp(tester, db);
     await openMoreTab(tester);
@@ -105,7 +115,10 @@ void main() {
       matching: find.byType(GroupedTile),
     );
     expect(
-      find.descendant(of: saloonTile, matching: find.byIcon(Icons.check_rounded)),
+      find.descendant(
+        of: saloonTile,
+        matching: find.byIcon(Icons.check_rounded),
+      ),
       findsNothing,
     );
 
@@ -113,7 +126,10 @@ void main() {
     await settle(tester);
 
     expect(
-      find.descendant(of: saloonTile, matching: find.byIcon(Icons.check_rounded)),
+      find.descendant(
+        of: saloonTile,
+        matching: find.byIcon(Icons.check_rounded),
+      ),
       findsOneWidget,
     );
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
@@ -127,7 +143,11 @@ void main() {
     await pumpScreen(tester, db, const WarningLightsScreen());
 
     expect(find.text('Warning lights'), findsOneWidget);
-    for (final heading in ['STOP SAFELY', 'GET IT CHECKED SOON', 'GOOD TO KNOW']) {
+    for (final heading in [
+      'STOP SAFELY',
+      'GET IT CHECKED SOON',
+      'GOOD TO KNOW',
+    ]) {
       expect(find.text(heading), findsOneWidget, reason: heading);
     }
     for (final name in [
@@ -178,14 +198,23 @@ void main() {
     await unmount(tester, db);
   });
 
-  testWidgets('About screen shows version, license and privacy', (tester) async {
+  testWidgets('About screen shows version, license and privacy', (
+    tester,
+  ) async {
     final db = AppDatabase(NativeDatabase.memory());
     await pumpScreen(tester, db, const SettingsScreen());
 
-    expect(find.text('About'), findsWidgets);
+    expect(find.text('About'), findsOneWidget);
     expect(find.textContaining('(AGPL-3.0-or-later)'), findsOneWidget);
-    expect(find.textContaining('Everything stays on this device'), findsOneWidget);
-    expect(find.text('v1.0.0'), findsOneWidget);
+    expect(
+      find.textContaining('Everything stays on this device'),
+      findsOneWidget,
+    );
+    final version = RegExp(
+      r'^version: ([\d.]+)',
+      multiLine: true,
+    ).firstMatch(File('pubspec.yaml').readAsStringSync())![1];
+    expect(find.text('v$version'), findsOneWidget);
     expect(find.textContaining('open-source logbook'), findsOneWidget);
 
     await unmount(tester, db);

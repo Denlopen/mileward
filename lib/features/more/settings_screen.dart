@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme.dart';
@@ -9,12 +11,12 @@ import '../../widgets/spring_card.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  /// Same as pubspec.yaml; a test keeps the two together.
   static const _version = 'v1.0.0';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
 
     return GlassScaffold(
       title: 'About',
@@ -27,20 +29,7 @@ class SettingsScreen extends StatelessWidget {
             Center(
               child: Column(
                 children: [
-                  // App-icon style mark.
-                  Container(
-                    width: 76,
-                    height: 76,
-                    decoration: BoxDecoration(
-                      color: scheme.primary,
-                      borderRadius: BorderRadius.circular(kCardRadius),
-                    ),
-                    child: Icon(
-                      Icons.directions_car_rounded,
-                      size: 40,
-                      color: scheme.onPrimary,
-                    ),
-                  ),
+                  const _AppIcon(),
                   const SizedBox(height: 14),
                   Text(
                     'Mileward',
@@ -53,8 +42,7 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
-            const GroupHeader('About'),
+            const SizedBox(height: 24),
             GroupedList(
               children: [
                 Padding(
@@ -101,4 +89,55 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The launcher icon, with the colours and gauge of tool/icon.py.
+class _AppIcon extends StatelessWidget {
+  const _AppIcon();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 76,
+    height: 76,
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF5B8BBB), Color(0xFF234B73)],
+      ),
+      borderRadius: BorderRadius.circular(kCardRadius),
+    ),
+    child: const CustomPaint(painter: _GaugePainter()),
+  );
+}
+
+class _GaugePainter extends CustomPainter {
+  const _GaugePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Android shows the middle 72 units of the icon.
+    canvas.scale(size.width / 72);
+    const centre = Offset(36, 38.5);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white;
+    canvas.drawArc(
+      Rect.fromCircle(center: centre, radius: 22),
+      math.pi * 0.75,
+      math.pi * 1.5,
+      false,
+      stroke,
+    );
+    canvas.drawLine(
+      centre,
+      centre + Offset.fromDirection(math.pi * 1.75, 13),
+      stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GaugePainter old) => false;
 }
