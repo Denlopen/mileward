@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui show Image;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
@@ -42,7 +43,7 @@ abstract final class CardLaunch {
     // A tap that didn't open a page must not leak into a later, unrelated
     // navigation.
     if (p != null &&
-        DateTime.now().difference(p._at) > const Duration(milliseconds: 600)) {
+        clock.now().difference(p._at) > const Duration(milliseconds: 600)) {
       p.dispose();
       return null;
     }
@@ -153,7 +154,7 @@ class LaunchedCard {
   final LaunchOrigin _origin;
   bool _disposed = false;
   LaunchOrigin? _fallback;
-  final DateTime _at = DateTime.now();
+  final DateTime _at = clock.now();
   final VoidCallback? onReturn;
 
   /// The live press and landing scale, so a closing page can follow it.

@@ -1,3 +1,5 @@
+import 'dart:io' show sleep;
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -176,6 +178,27 @@ void main() {
     expect(seen.where((o) => o > 0.02 && o < 0.98).length, greaterThan(8));
     await settle(tester);
 
+    await unmount(tester, db);
+  });
+
+  testWidgets('a page still grows out of the button on a slow computer', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await addHatch(tester, db);
+    await pumpApp(tester, db);
+    await tester.tap(find.byTooltip('More'));
+    // Real time passes but no app time does: the tap is still fresh.
+    sleep(const Duration(milliseconds: 700));
+    await settle(tester);
+
+    expect(
+      find.ancestor(
+        of: find.byType(MoreScreen),
+        matching: find.byType(Opacity),
+      ),
+      findsWidgets,
+    );
     await unmount(tester, db);
   });
 
