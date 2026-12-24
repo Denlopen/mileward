@@ -1,0 +1,189 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:mileward/data/database.dart';
+import 'package:mileward/data/providers.dart';
+import 'package:mileward/features/fuel/fuel_form_screen.dart';
+import 'package:mileward/features/fuel/receipt_scanner.dart';
+import 'package:mileward/main.dart';
+
+import 'package:mileward/widgets/form_group.dart';
+
+import 'helpers.dart';
+
+/// Returns canned receipt text instead of opening the camera.
+class FakeScanner implements ReceiptScanner {
+  FakeScanner(this.text);
+  final String? text;
+  bool? usedCamera;
+
+  @override
+  Future<String?> scan({required bool camera}) async {
+    usedCamera = camera;
+    return text;
+  }
+}
+
+const _receipt = '''
+PETRONAS
+Date: 03/12/2026   Time: 14:22
+Volume (L)        24.39
+Price (RM/L)       2.05
+TOTAL RM          50.00
+''';
+
+Future<void> pumpWithScanner(
+  WidgetTester tester,
+  AppDatabase db,
+  ReceiptScanner scanner,
+) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        receiptScannerProvider.overrideWithValue(scanner),
+      ],
+      child: const MilewardApp(),
+    ),
+  );
+  await settle(tester);
+}
+
+Future<void> openNewFillUp(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.local_gas_station_outlined));
+  await settle(tester);
+  await openHealthAdd(tester, 'Fill-up');
+}
+
+Future<void> scanFromPhotos(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('fuel-scan-receipt')));
+  await settle(tester);
+  await tester.tap(find.text('Choose from photos'));
+  await settle(tester);
+}
+
+/// The date a [DateField] labelled [label] currently shows.
+DateTime? dateShown(WidgetTester tester, String label) => tester
+    .widget<DateField>(
+      find.byWidgetPredicate((w) => w is DateField && w.label == label),
+    )
+    .value;
+
+String fieldText(WidgetTester tester, String label) => tester
+    .widget<EditableText>(
+      find.descendant(
+        of: find.widgetWithText(TextFormField, label),
+        matching: find.byType(EditableText),
+      ),
+    )
+    .controller
+    .text;
+
+/// Home stays mounted behind the form and holds the same snackbar, so look
+/// on the form itself.
+Finder onForm(String text) =>
+    find.descendant(of: find.byType(FuelFormScreen), matching: find.text(text));
+
+void main() {
+  testWidgets('a new fill-up and a new service visit start on today', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await addHatch(tester, db);
+    await pumpWithScanner(tester, db, FakeScanner(_receipt));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    await openNewFillUp(tester);
+    expect(dateShown(tester, 'Date'), today);
+    await tester.pageBack();
+    await settle(tester);
+
+    await openHealthAdd(tester, 'Service or repair');
+    expect(dateShown(tester, 'Date'), today);
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('a scanned receipt fills the fill-up form, then saves', (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final v = await addHatch(tester, db);
+    final scanner = FakeScanner(_receipt);
+    await pumpWithScanner(tester, db, scanner);
+    await openNewFillUp(tester);
+    await scanFromPhotos(tester);
+
+    expect(scanner.usedCamera, isFalse);
+    expect(dateShown(tester, 'Date'), DateTime(2026, 12, 3));
+    expect(fieldText(tester, 'Litres'), '24.39');
+    expect(fieldText(tester, 'Price per litre'), '2.05');
+    expect(fieldText(tester, 'Station (optional)'), 'Petronas');
+    expect(find.text('Total: RM 50.00'), findsOneWidget);
+    expect(
+      onForm(
+        'Filled date, litres, price and station from the receipt. Check '
+        'them, then add the odometer reading.',
+      ),
+      findsOneWidget,
+    );
+
+    // Nothing is saved until the user finishes and taps save.
+    expect(
+      (await tester.runAsync(() => db.select(db.fuelLogs).get()))!,
+      isEmpty,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Odometer'),
+      '48500',
+    );
+    // The snackbar sits over the button in the small test view; a user
+    // would wait for it to fade.
+    tester
+        .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).last)
+        .removeCurrentSnackBar();
+    await tester.pump();
+    await tapVisible(tester, find.widgetWithText(FilledButton, 'Add fill-up'));
+
+    final rows = (await tester.runAsync(() => db.select(db.fuelLogs).get()))!;
+    expect(rows, hasLength(1));
+    expect(rows.single.vehicleId, v);
+    expect(rows.single.liters, 24.39);
+    expect(rows.single.pricePerLiter, 2.05);
+    expect(rows.single.date, DateTime(2026, 12, 3));
+    expect(rows.single.station, 'Petronas');
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('an unreadable photo says so and fills nothing', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await addHatch(tester, db);
+    await pumpWithScanner(tester, db, FakeScanner('a cat photo'));
+    await openNewFillUp(tester);
+    final dateBefore = dateShown(tester, 'Date');
+    await scanFromPhotos(tester);
+
+    expect(onForm("Couldn't find fuel details in that photo."), findsOneWidget);
+    expect(dateShown(tester, 'Date'), dateBefore);
+    expect(fieldText(tester, 'Litres'), isEmpty);
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('cancelling the photo changes nothing', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await addHatch(tester, db);
+    await pumpWithScanner(tester, db, FakeScanner(null));
+    await openNewFillUp(tester);
+    await scanFromPhotos(tester);
+
+    expect(find.byType(SnackBar), findsNothing);
+    expect(fieldText(tester, 'Litres'), isEmpty);
+
+    await unmount(tester, db);
+  });
+}

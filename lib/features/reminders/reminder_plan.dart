@@ -1,0 +1,130 @@
+/// Which reminders to schedule, from the logbook. Pure Dart, easy to test.
+///
+/// - Insurance: the latest active policy per vehicle, 30 days before
+///   expiry and on the expiry day. Older policies are assumed renewed.
+/// - Road tax: the latest record per vehicle, same timing.
+/// - Service: the date-based next service, 7 days before and on the day.
+///   (Km-based due points can't be timed: the app doesn't know when the
+///   odometer will get there.)
+///
+/// Reminders go off at [kReminderHour]:00 local time; ones already in the
+/// past are skipped.
+library;
+
+
+import '../../design/dates.dart';
+import '../../data/database.dart';
+
+const kReminderHour = 9;
+const kExpiryLeadDays = 30;
+const kServiceLeadDays = 7;
+
+class PlannedReminder {
+  const PlannedReminder({
+    required this.at,
+    required this.title,
+    required this.body,
+  });
+
+  /// Local time to notify.
+  final DateTime at;
+  final String title;
+  final String body;
+
+  @override
+  String toString() => '$at $title — $body';
+}
+
+
+String vehicleLabel(Vehicle v) =>
+    '${v.nickname ?? '${v.make} ${v.model}'} (${v.plate})';
+
+/// [kReminderHour]:00 on the calendar day [days] before [day]. Calendar
+/// arithmetic, not a Duration, so a daylight-saving change can't shift it
+/// onto the wrong day.
+DateTime _at(DateTime day, {int daysBefore = 0}) =>
+    DateTime(day.year, day.month, day.day - daysBefore, kReminderHour);
+
+/// Latest of [items] per vehicle by [date].
+Map<int, T> _latestPerVehicle<T>(
+  Iterable<T> items,
+  int Function(T) vehicleId,
+  DateTime Function(T) date,
+) {
+  final latest = <int, T>{};
+  for (final i in items) {
+    final cur = latest[vehicleId(i)];
+    if (cur == null || date(i).isAfter(date(cur))) latest[vehicleId(i)] = i;
+  }
+  return latest;
+}
+
+List<PlannedReminder> planReminders({
+  required List<Vehicle> vehicles,
+  required List<Insurance> insurances,
+  required List<RoadTax> roadTaxes,
+
+  /// Date-based next service per vehicle id (null: none).
+  required Map<int, DateTime?> serviceDue,
+  required DateTime now,
+}) {
+  final out = <PlannedReminder>[];
+  void add(DateTime day, String title, String body, {int daysBefore = 0}) {
+    final at = _at(day, daysBefore: daysBefore);
+    if (at.isAfter(now)) {
+      out.add(PlannedReminder(at: at, title: title, body: body));
+    }
+  }
+
+  void expiry(Vehicle v, String what, DateTime expires, String detail) {
+    final name = vehicleLabel(v);
+    add(
+      expires,
+      daysBefore: kExpiryLeadDays,
+      '$what expires in $kExpiryLeadDays days',
+      '$name: $detail expires on ${fmtDate.format(expires)}.',
+    );
+    add(expires, '$what expires today', '$name: renew $detail today.');
+  }
+
+  final insurance = _latestPerVehicle(
+    // Same rule as the screens: any policy that isn't cancelled.
+    insurances.where((i) => i.status != InsuranceStatus.cancelled),
+    (i) => i.vehicleId,
+    (i) => i.expiryDate,
+  );
+  final roadTax = _latestPerVehicle(
+    roadTaxes,
+    (r) => r.vehicleId,
+    (r) => r.expiryDate,
+  );
+
+  for (final v in vehicles) {
+    final i = insurance[v.id];
+    if (i != null) {
+      expiry(
+        v,
+        'Insurance',
+        i.expiryDate,
+        i.provider == null ? 'the insurance' : 'the ${i.provider} policy',
+      );
+    }
+    final r = roadTax[v.id];
+    if (r != null) expiry(v, 'Road tax', r.expiryDate, 'the road tax');
+
+    final due = serviceDue[v.id];
+    if (due != null) {
+      final name = vehicleLabel(v);
+      add(
+        due,
+        daysBefore: kServiceLeadDays,
+        'Service due in $kServiceLeadDays days',
+        '$name is due for a service on ${fmtDate.format(due)}.',
+      );
+      add(due, 'Service due today', '$name is due for a service today.');
+    }
+  }
+
+  out.sort((a, b) => a.at.compareTo(b.at));
+  return out;
+}

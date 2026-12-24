@@ -1,0 +1,525 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../data/database.dart';
+import '../../../data/providers.dart';
+import '../../widgets/bento.dart';
+import '../../widgets/delete_section.dart';
+import 'fuel_form_logic.dart';
+import 'odometer_check.dart';
+import 'receipt_parser.dart';
+import 'receipt_scanner.dart';
+import '../../widgets/form_group.dart';
+import '../../theme.dart';
+import '../../design/currency.dart';
+import '../more/currency.dart';
+import '../../widgets/glass_sheet.dart';
+import '../../widgets/grouped.dart';
+
+/// Add ([logId] null) or edit an existing fuel log.
+class FuelFormScreen extends ConsumerStatefulWidget {
+  const FuelFormScreen({super.key, required this.vehicleId, this.logId});
+  final int vehicleId;
+  final int? logId;
+
+  @override
+  ConsumerState<FuelFormScreen> createState() => _FuelFormScreenState();
+}
+
+class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
+  final _formKey = GlobalKey<FormState>();
+
+  /// The day of the record; new ones start on today, when most are logged.
+  DateTime _date = DateUtils.dateOnly(DateTime.now());
+  final _odometer = TextEditingController();
+  final _liters = TextEditingController();
+  final _price = TextEditingController();
+  final _station = TextEditingController();
+  final _notes = TextEditingController();
+
+  FuelLog? _original;
+  bool _loading = true;
+  bool _saving = false;
+  AutovalidateMode _autovalidate = AutovalidateMode.disabled;
+
+  /// The price of the last fill-up, which a new one starts with.
+  String? _carried;
+  bool _carriedTapped = false;
+
+  /// The price as it was when editing started.
+  String? _priceBefore;
+
+  Currency get _money => ref.read(currencyProvider);
+
+  /// A price left alone stays valid, also after a change of currency.
+  String? _checkPrice(String? raw) =>
+      raw == _priceBefore ? null : validatePrice(raw, _money);
+
+  bool get _editing => widget.logId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    if (!_editing) _carryPrice();
+  }
+
+  /// Pump prices mostly stay the same between fill-ups.
+  Future<void> _carryPrice() async {
+    // Known already when coming from Home or Fuel, so nothing pops in.
+    final logs =
+        ref.read(fuelLogsProvider(widget.vehicleId)).value ??
+        await ref.read(databaseProvider).watchFuelLogs(widget.vehicleId).first;
+    final last = lastFillUp(logs);
+    // A scan or the user may have been quicker.
+    if (!mounted || last == null || _price.text.isNotEmpty) return;
+    // Logged before the currency was changed: no use here.
+    if (_money.checkLitre(last.pricePerLiter) != null) return;
+    setState(
+      () => _carried = _price.text = _money.editPrice(last.pricePerLiter),
+    );
+  }
+
+  /// The first tap takes the whole carried price, so typing replaces it. The
+  /// next one places the cursor as usual.
+  void _tapPrice() {
+    if (_carriedTapped || _carried == null || _price.text != _carried) return;
+    _carriedTapped = true;
+    _price.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _price.text.length,
+    );
+  }
+
+  Future<void> _load() async {
+    if (_editing) {
+      final logs = await ref
+          .read(databaseProvider)
+          .watchFuelLogs(widget.vehicleId)
+          .first;
+      _original = logs.firstWhere(
+        (l) => l.id == widget.logId,
+        orElse: () => throw StateError('not found'),
+      );
+      _date = DateUtils.dateOnly(_original!.date.toLocal());
+      _odometer.text = _original!.odometerKm.toString();
+      _liters.text = _original!.liters.toStringAsFixed(2);
+      _priceBefore = _money.editPrice(_original!.pricePerLiter);
+      _price.text = _priceBefore!;
+      _station.text = _original!.station ?? '';
+      _notes.text = _original!.notes ?? '';
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  @override
+  void dispose() {
+    _odometer.dispose();
+    _liters.dispose();
+    _price.dispose();
+    _station.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) {
+      setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
+      return;
+    }
+    final db = ref.read(databaseProvider);
+    final date = _date;
+    final km = parseOdometer(_odometer.text);
+    final liters = double.parse(_liters.text.trim());
+    final price = _money.parse(_price.text)!;
+    final totalCost = liters * price;
+    setState(() => _saving = true);
+
+    final same = _original?.odometerKm == km && _original?.date == date;
+    if (!same &&
+        !await readingIsFine(
+          context,
+          db,
+          widget.vehicleId,
+          km: km,
+          date: date,
+          was: _original?.odometerKm,
+          fuelId: widget.logId,
+        )) {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+
+    if (_editing) {
+      await db.updateFuelLog(
+        widget.logId!,
+        FuelLogsCompanion(
+          id: Value(widget.logId!),
+          vehicleId: Value(widget.vehicleId),
+          date: Value(date),
+          odometerKm: Value(km!),
+          liters: Value(liters),
+          pricePerLiter: Value(price),
+          totalCost: Value(totalCost),
+          station: Value(
+            _station.text.trim().isEmpty ? null : _station.text.trim(),
+          ),
+          notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
+          createdAt: Value(_original!.createdAt),
+        ),
+      );
+    } else {
+      await db.insertFuelLog(
+        FuelLogsCompanion.insert(
+          vehicleId: widget.vehicleId,
+          date: date,
+          odometerKm: km!,
+          liters: liters,
+          pricePerLiter: price,
+          totalCost: totalCost,
+          station: Value(
+            _station.text.trim().isEmpty ? null : _station.text.trim(),
+          ),
+          notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
+        ),
+      );
+    }
+    if (mounted) context.pop();
+  }
+
+  Future<void> _delete() async {
+    setState(() => _saving = true);
+    await ref.read(databaseProvider).deleteFuelLog(widget.logId!);
+    if (mounted) context.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final gate = formGate(
+      loading: _loading,
+      missing: _editing && _original == null,
+      title: _editing ? 'Edit fill-up' : 'Add fill-up',
+      noun: 'fill-up',
+    );
+    if (gate != null) return gate;
+
+    return GlassScaffold(
+      title: _editing ? 'Edit fill-up' : 'Add fill-up',
+      body: FormBody(
+        formKey: _formKey,
+        autovalidateMode: _autovalidate,
+        children: [
+          // Adding only: a scan must not quietly overwrite a saved log.
+          if (!_editing) ...[
+            const SizedBox(height: 16),
+            _ScanCard(
+              key: const Key('fuel-scan-receipt'),
+              scanning: _scanning,
+              onTap: _scanning || _saving ? null : _scanReceipt,
+            ),
+          ],
+          FormGroup(
+            header: 'Date and odometer',
+            children: [
+              DateField(
+                label: 'Date',
+                value: _date,
+                firstDate: DateTime(2000),
+                lastDate: DateTime.now(),
+                onChanged: (d) => setState(() => _date = d),
+              ),
+              TextFormField(
+                controller: _odometer,
+                decoration: fieldDeco(
+                  'Odometer',
+                  suffix: 'km',
+                  helper: 'Reading at this fill-up',
+                ),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.next,
+                validator: validateOdometer,
+              ),
+            ],
+          ),
+          FormGroup(
+            header: 'Amount and price',
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextFormField(
+                      controller: _liters,
+                      decoration: fieldDeco(
+                        'Litres',
+                        suffix: 'L',
+                        helper: 'Amount pumped',
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textInputAction: TextInputAction.next,
+                      validator: validateLiters,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: ListenableBuilder(
+                      listenable: _price,
+                      builder: (context, _) => TextFormField(
+                        controller: _price,
+                        decoration: fieldDeco(
+                          'Price per litre',
+                          suffix: _money.symbol,
+                          helper: _carried != null && _price.text == _carried
+                              ? 'Same as last time'
+                              : 'Cost per litre at pump',
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        textInputAction: TextInputAction.next,
+                        validator: _checkPrice,
+                        onTap: _tapPrice,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    // Follows the two fields above as they are typed in.
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([_liters, _price]),
+                      builder: (context, _) => Text(
+                        'Total: $totalCostDisplay',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: scheme.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          FormGroup(
+            header: 'Optional details',
+            children: [
+              TextFormField(
+                controller: _station,
+                decoration: fieldDeco(
+                  'Station (optional)',
+                  hint: 'Station name',
+                ),
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+              ),
+              TextFormField(
+                controller: _notes,
+                decoration: fieldDeco(
+                  'Notes (optional)',
+                  hint: 'Added top-up, rain, etc.',
+                ),
+                textCapitalization: TextCapitalization.sentences,
+                maxLines: 3,
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          SaveButton(
+            label: _editing ? 'Save changes' : 'Add fill-up',
+            saving: _saving,
+            onPressed: _save,
+          ),
+          if (_editing)
+            DeleteSection(
+              label: 'Delete fill-up',
+              title: 'Delete this fill-up?',
+              enabled: !_saving,
+              onDelete: _delete,
+            ),
+        ],
+      ),
+    );
+  }
+
+  String get totalCostDisplay {
+    final liters = double.tryParse(_liters.text.trim());
+    final price = _money.parse(_price.text);
+    return _money.text(liters != null && price != null ? liters * price : 0);
+  }
+
+  bool _scanning = false;
+
+  /// Photo of the receipt -> text on the device -> fields. Only values the
+  /// receipt gave are filled; nothing is saved until the user taps save.
+  Future<void> _scanReceipt() async {
+    final camera = await showGlassSheet<bool>(
+      context,
+      builder: (sheet) => GlassSheet(
+        child: GroupedList(
+          children: [
+            GroupedTile(
+              icon: Icons.photo_camera_outlined,
+              title: 'Take a photo',
+              onTap: () => Navigator.of(sheet).pop(true),
+            ),
+            GroupedTile(
+              icon: Icons.photo_library_outlined,
+              title: 'Choose from photos',
+              onTap: () => Navigator.of(sheet).pop(false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (camera == null || !mounted) return;
+
+    setState(() => _scanning = true);
+    String? text;
+    try {
+      text = await ref.read(receiptScannerProvider).scan(camera: camera);
+    } catch (e) {
+      _snack('Could not read the photo: $e');
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+    if (text == null || !mounted) return;
+
+    final r = parseFuelReceipt(text, money: _money);
+    final filled = <String>[];
+    // 24.39 -> "24.39", 30.733 -> "30.733", 20 -> "20.00".
+    String fmt(double v) =>
+        v.toStringAsFixed(3).replaceFirst(RegExp(r'(?<=\.\d\d)0$'), '');
+    if (r.date != null) {
+      final d = r.date!;
+      _date = DateUtils.dateOnly(d);
+      filled.add('date');
+    }
+    if (r.liters != null) {
+      _liters.text = fmt(r.liters!);
+      filled.add('litres');
+    }
+    if (r.pricePerLiter != null) {
+      _price.text = _money.whole
+          ? _money.edit(r.pricePerLiter!)
+          : fmt(r.pricePerLiter!);
+      filled.add('price');
+    }
+    if (r.station != null && _station.text.trim().isEmpty) {
+      _station.text = r.station!;
+      filled.add('station');
+    }
+    setState(() {});
+
+    if (filled.isEmpty) {
+      _snack("Couldn't find fuel details in that photo.");
+    } else {
+      final list = filled.length == 1
+          ? filled.single
+          : '${filled.sublist(0, filled.length - 1).join(', ')} and '
+                '${filled.last}';
+      _snack(
+        'Filled $list from the receipt. Check them, then add the '
+        'odometer reading.',
+      );
+    }
+  }
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+}
+
+/// Scan a receipt: a pastel card at the top of a new fill-up.
+class _ScanCard extends StatelessWidget {
+  const _ScanCard({super.key, required this.scanning, required this.onTap});
+
+  final bool scanning;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: scanning ? 'Reading receipt' : 'Scan a receipt',
+      excludeSemantics: true,
+      child: Material(
+        color: scheme.primaryContainer,
+        shape: kCardShape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: scanning
+                      ? Padding(
+                          padding: const EdgeInsets.all(11),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: scheme.onPrimary,
+                          ),
+                        )
+                      : Icon(
+                          Icons.document_scanner_outlined,
+                          size: 22,
+                          color: scheme.onPrimary,
+                        ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        scanning ? 'Reading receipt…' : 'Scan a receipt',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Fills litres, price and total. Read on this phone.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

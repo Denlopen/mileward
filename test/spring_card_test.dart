@@ -1,0 +1,495 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter/services.dart' show MethodCall, StandardMethodCodec;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:mileward/data/database.dart';
+import 'package:mileward/features/health/cover_detail_screen.dart';
+import 'package:mileward/features/health/tyres_screen.dart';
+import 'package:mileward/widgets/bento.dart';
+import 'package:mileward/widgets/card_expand.dart';
+import 'package:mileward/widgets/spring_card.dart';
+
+import 'helpers.dart';
+
+void main() {
+  test('the spring overshoots a little and settles at 1', () {
+    const c = SpringCurve(response: 0.40, dampingRatio: 0.78, seconds: 0.62);
+    final values = [for (var i = 0; i <= 100; i++) c.transform(i / 100)];
+    expect(values.first, 0);
+    expect(values.last, 1);
+    final peak = values.reduce((a, b) => a > b ? a : b);
+    expect(peak, greaterThan(1.01));
+    expect(peak, lessThan(1.06));
+    // No jump at the end: the last step is as small as its neighbours.
+    expect((values[100] - values[99]).abs(), lessThan(0.002));
+  });
+
+  Future<AppDatabase> withPolicy(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(420, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    final v = await addHatch(tester, db);
+    final now = DateTime.now();
+    await tester.runAsync(
+      () => db.insertInsurance(
+        InsuranceCompanion.insert(
+          vehicleId: v,
+          insuranceType: InsuranceType.comprehensive,
+          provider: const Value('Insurer A'),
+          startDate: DateTime(now.year, now.month - 6, now.day),
+          expiryDate: DateTime(now.year, now.month + 6, now.day),
+        ),
+      ),
+    );
+    await pumpApp(tester, db);
+    return db;
+  }
+
+  Finder homeCard() => find.ancestor(
+    of: find.text('Insurance ends in'),
+    matching: find.byType(InkWell),
+  );
+
+  /// Drives the system predictive back gesture over the platform channel,
+  /// exactly the way the framework's own predictive back tests do.
+  Future<void> backGesture(
+    WidgetTester tester,
+    String method, [
+    Map<String, dynamic>? arguments,
+  ]) async {
+    final data = const StandardMethodCodec().encodeMethodCall(
+      MethodCall(method, arguments),
+    );
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'flutter/backgesture',
+      data,
+      (_) {},
+    );
+  }
+
+  testWidgets('the Home insurance card springs open into its page', (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      ModalRoute.of(tester.element(find.byType(InsuranceScreen))),
+      isA<SpringCardRoute>(),
+    );
+    await settle(tester);
+    expect(find.text('Insurer A'), findsWidgets);
+
+    await tester.pageBack();
+    await settle(tester);
+    expect(find.byType(InsuranceScreen), findsNothing);
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('pulling the page down from the top closes it', (tester) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+
+    // A short pull springs back.
+    await tester.drag(find.text('DETAILS'), const Offset(0, 60));
+    await settle(tester);
+    expect(find.byType(InsuranceScreen), findsOneWidget);
+
+    // A long pull closes the page.
+    await tester.drag(find.text('DETAILS'), const Offset(0, 260));
+    await settle(tester);
+    expect(find.byType(InsuranceScreen), findsNothing);
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('a pulled page follows the angle of the finger', (tester) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+    double centreX() => tester.getCenter(find.text('DETAILS')).dx;
+    final rest = centreX();
+
+    // Pull down and to the right, holding the finger there.
+    final g = await tester.startGesture(tester.getCenter(find.text('DETAILS')));
+    for (var i = 0; i < 10; i++) {
+      await g.moveBy(const Offset(10, 8));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(centreX(), greaterThan(rest + 20)); // followed to the right
+
+    // Back up to the top: it is not closed, and comes back to centre.
+    for (var i = 0; i < 12; i++) {
+      await g.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await settle(tester);
+    expect(find.byType(InsuranceScreen), findsOneWidget);
+    expect(centreX(), closeTo(rest, 0.5));
+
+    // A short diagonal pull springs back to centre too.
+    await tester.drag(find.text('DETAILS'), const Offset(-80, 60));
+    await settle(tester);
+    expect(find.byType(InsuranceScreen), findsOneWidget);
+    expect(centreX(), closeTo(rest, 0.5));
+
+    // A long diagonal pull closes it.
+    await tester.drag(find.text('DETAILS'), const Offset(-120, 260));
+    await settle(tester);
+    expect(find.byType(InsuranceScreen), findsNothing);
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('the card wobbles as the page lands back in it', (tester) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+
+    double cardScale() {
+      // The card's own scale: the first Transform inside its tap card.
+      final tapCard = find
+          .ancestor(
+            of: homeCard().first,
+            matching: find.byWidgetPredicate(
+              (w) => w.runtimeType.toString() == '_TapCard',
+            ),
+          )
+          .first;
+      final t = tester.widget<Transform>(
+        find.descendant(of: tapCard, matching: find.byType(Transform)).first,
+      );
+      return t.transform.storage[0]; // x scale
+    }
+
+    expect(cardScale(), 1);
+    await tester.pageBack();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500)); // page closed
+    expect(find.byType(InsuranceScreen), findsNothing);
+    await tester.pump(); // the wobble's clock starts on this frame
+    await tester.pump(const Duration(milliseconds: 60));
+    final dip = cardScale();
+    expect(dip, lessThan(0.995));
+    expect(dip, greaterThan(0.94));
+    await settle(tester);
+    expect(cardScale(), closeTo(1, 0.001));
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('the Home road tax card springs open too', (tester) async {
+    tester.view.physicalSize = const Size(420, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    final v = await addHatch(tester, db);
+    final now = DateTime.now();
+    await tester.runAsync(
+      () => db.insertRoadTax(
+        RoadTaxCompanion.insert(
+          vehicleId: v,
+          roadTaxType: RoadTaxType.privateVehicle,
+          expiryDate: DateTime(now.year, now.month + 5, now.day),
+        ),
+      ),
+    );
+    await pumpApp(tester, db);
+    await tester.tap(
+      find
+          .ancestor(
+            of: find.text('Road tax ends in'),
+            matching: find.byType(InkWell),
+          )
+          .first,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      ModalRoute.of(tester.element(find.byType(RoadTaxScreen))),
+      isA<SpringCardRoute>(),
+    );
+    await settle(tester);
+    await unmount(tester, db);
+  });
+
+  testWidgets('the Home tyre card springs open too', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final v = await addHatch(tester, db);
+    await tester.runAsync(
+      () => db.insertTyre(
+        TyresCompanion.insert(
+          vehicleId: v,
+          wheelPosition: const Value(WheelPosition.frontLeft),
+          brand: 'Brand A',
+          fittingDate: DateTime(2025, 1, 1),
+        ),
+      ),
+    );
+    await pumpApp(tester, db);
+    // Fuel comes first on Home, so the tyres sit below this small screen.
+    final tyres = find.bySemanticsLabel(RegExp('^Tyres:'));
+    await tester.scrollUntilVisible(
+      tyres,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
+    await tester.tap(tyres);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      ModalRoute.of(tester.element(find.byType(TyresScreen))),
+      isA<SpringCardRoute>(),
+    );
+    await settle(tester);
+    await unmount(tester, db);
+  });
+
+  testWidgets('a predictive back swipe commits and closes the spring page', (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+    expect(find.byType(InsuranceScreen), findsOneWidget);
+
+    // Start the system back gesture at the left edge: the page claims it and
+    // stays fully open (progress 0).
+    await backGesture(tester, 'startBackGesture', {
+      'touchOffset': <double>[5.0, 300.0],
+      'progress': 0.0,
+      'swipeEdge': 0,
+    });
+    await tester.pump();
+    final route =
+        ModalRoute.of(tester.element(find.byType(InsuranceScreen)))!
+            as SpringCardRoute;
+    expect(route.backT.value, 1.0);
+
+    // Drag it most of the way across; the page follows the finger linearly.
+    await backGesture(tester, 'updateBackGestureProgress', {
+      'touchOffset': <double>[300.0, 300.0],
+      'progress': 0.6,
+      'swipeEdge': 0,
+    });
+    await tester.pump();
+    expect(route.backT.value, closeTo(0.4, 1e-9));
+
+    // Commit: the page finishes shrinking into the card and the route pops.
+    await backGesture(tester, 'commitBackGesture');
+    await tester.pump(); // the settle-to-card animation starts
+    await tester.pump(const Duration(milliseconds: 320)); // it lands, pop fires
+    await tester.pump(const Duration(milliseconds: 400)); // the pop resolves
+    expect(find.byType(InsuranceScreen), findsNothing);
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('a predictive back swipe cancels and restores the spring page', (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+
+    await backGesture(tester, 'startBackGesture', {
+      'touchOffset': <double>[5.0, 300.0],
+      'progress': 0.0,
+      'swipeEdge': 0,
+    });
+    await tester.pump();
+    final route =
+        ModalRoute.of(tester.element(find.byType(InsuranceScreen)))!
+            as SpringCardRoute;
+    expect(route.backT.value, 1.0);
+
+    await backGesture(tester, 'updateBackGestureProgress', {
+      'touchOffset': <double>[200.0, 300.0],
+      'progress': 0.5,
+      'swipeEdge': 0,
+    });
+    await tester.pump();
+    expect(route.backT.value, closeTo(0.5, 1e-9));
+
+    // Cancel: the page springs back open and the route's transition resumes.
+    await backGesture(tester, 'cancelBackGesture');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(route.backT.value, isNull); // handed back to the route
+    expect(find.byType(InsuranceScreen), findsOneWidget);
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('a predictive back swipe drifts the page with the finger', (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+
+    // Start at the left edge; the page has not drifted yet.
+    await backGesture(tester, 'startBackGesture', {
+      'touchOffset': <double>[5.0, 300.0],
+      'progress': 0.0,
+      'swipeEdge': 0,
+    });
+    await tester.pump();
+    final route =
+        ModalRoute.of(tester.element(find.byType(InsuranceScreen)))!
+            as SpringCardRoute;
+    expect(route.backFollowX.value, 0);
+
+    // Drag 200 px to the right: damped, the page drifts 30 px.
+    await backGesture(tester, 'updateBackGestureProgress', {
+      'touchOffset': <double>[205.0, 300.0],
+      'progress': 0.5,
+      'swipeEdge': 0,
+    });
+    await tester.pump();
+    expect(route.backFollowX.value, closeTo(30, 1e-9));
+
+    // A long drag is capped so the page can't be flung off.
+    await backGesture(tester, 'updateBackGestureProgress', {
+      'touchOffset': <double>[415.0, 300.0],
+      'progress': 0.9,
+      'swipeEdge': 0,
+    });
+    await tester.pump();
+    expect(route.backFollowX.value, 50); // _kBackFollowMax
+
+    // Committing eases the drift back toward the card before it pops.
+    await backGesture(tester, 'commitBackGesture');
+    await tester.pump(); // the settle starts
+    await tester.pump(const Duration(milliseconds: 100)); // mid-settle
+    expect(route.backFollowX.value, lessThan(50)); // easing home
+    await tester.pump(const Duration(milliseconds: 400)); // lands + pops
+    expect(find.byType(InsuranceScreen), findsNothing);
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('a back button event is left to the normal pop', (tester) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+
+    // A button back carries no touch point, so it is not a predictive
+    // gesture and the spring route must not claim it.
+    await backGesture(tester, 'startBackGesture', {
+      'touchOffset': null,
+      'progress': 0.0,
+      'swipeEdge': 0,
+    });
+    await tester.pump();
+    final route =
+        ModalRoute.of(tester.element(find.byType(InsuranceScreen)))!
+            as SpringCardRoute;
+    expect(route.backT.value, isNull);
+
+    // Committing falls through to the ordinary pop and close transition.
+    await backGesture(tester, 'commitBackGesture');
+    await tester.pump();
+    await settle(tester);
+    expect(find.byType(InsuranceScreen), findsNothing);
+
+    await unmount(tester, db);
+  });
+
+  group('every page pulls down to close', () {
+    Future<AppDatabase> open(WidgetTester tester, String path) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final db = AppDatabase(NativeDatabase.memory());
+      final v = await addHatch(tester, db);
+      await tester.runAsync(
+        () => db.insertServiceVisit(
+          ServiceVisitsCompanion.insert(
+            vehicleId: v,
+            date: DateTime.now(),
+            cost: const Value(200),
+          ),
+        ),
+      );
+      await pumpApp(tester, db);
+      // Mark a card the way a tap does, then open the page from it.
+      final card = tester.element(find.byType(BentoCard).first);
+      CardLaunch.mark(LaunchOrigin(context: card, face: GlobalKey()));
+      GoRouter.of(card).push(path);
+      await settle(tester);
+      // Some forms read their record first.
+      await settle(tester);
+      return db;
+    }
+
+    bool pageOpen(WidgetTester tester) =>
+        GoRouter.of(tester.element(find.byType(Scaffold).first)).canPop();
+
+    for (final path in [
+      '/more',
+      '/insights',
+      '/warning-lights',
+      '/backup-restore',
+      '/about',
+      '/history/log',
+      '/fuel/log',
+      '/fuel/new?vehicle=1',
+      '/service/new?vehicle=1',
+      '/service/1/edit?vehicle=1',
+      '/insurance/new?vehicle=1',
+      '/road-tax/new?vehicle=1',
+      '/tyre/new?vehicle=1',
+      '/battery/new?vehicle=1',
+      '/warranty/new?vehicle=1',
+      '/vehicles/new',
+      '/setup',
+      '/vehicles/1/edit',
+    ]) {
+      testWidgets(path, (tester) async {
+        final db = await open(tester, path);
+        expect(pageOpen(tester), isTrue);
+        await tester.dragFrom(const Offset(210, 300), const Offset(0, 300));
+        await settle(tester);
+        expect(pageOpen(tester), isFalse);
+        await unmount(tester, db);
+      });
+    }
+
+    testWidgets('but not a form with something typed in it', (tester) async {
+      final db = await open(tester, '/service/new?vehicle=1');
+      await tester.enterText(find.byType(TextFormField).first, '50000');
+      await tester.pump();
+      await tester.dragFrom(const Offset(210, 300), const Offset(0, 300));
+      await settle(tester);
+      expect(pageOpen(tester), isTrue);
+      expect(find.text('50000'), findsOneWidget);
+      await unmount(tester, db);
+    });
+
+    testWidgets('nor on a sideways swipe that drifts down', (tester) async {
+      final db = await open(tester, '/insights');
+      final chips = find.text('All time');
+      final route = ModalRoute.of(tester.element(chips))! as SpringCardRoute;
+      final g = await tester.startGesture(tester.getCenter(chips));
+      for (var i = 0; i < 10; i++) {
+        await g.moveBy(const Offset(12, 3));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(route.pull.value, 0);
+      await g.up();
+      await settle(tester);
+      expect(pageOpen(tester), isTrue);
+      await unmount(tester, db);
+    });
+  });
+}
