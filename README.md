@@ -3,31 +3,65 @@
 The private, open-source logbook for your car, motorcycle, van or pickup.
 
 Mileward keeps your vehicle's service history, fuel fill-ups, tyres, battery,
-warranties and insurance renewals in one place — **fully on your device**.
+warranties, insurance and road tax in one place, **entirely on your phone**.
 No account, no cloud, no tracking.
 
-> Status: early development. Android first; iOS later.
+<p>
+  <img src="docs/screenshots/home.png" width="24%" alt="Home: fuel cost per km, next service, insurance and road tax">
+  <img src="docs/screenshots/fuel.png" width="24%" alt="Fuel: cost per km, efficiency and recent fill-ups">
+  <img src="docs/screenshots/health.png" width="24%" alt="Health: tyres, battery, insurance, road tax and warranty">
+  <img src="docs/screenshots/home-dark.png" width="24%" alt="Home in dark mode">
+</p>
 
-## Planned features
+<sub>The vehicle and records shown are made up.</sub>
 
-- Vehicles: profile, plate, mileage, cover photo
-- Service log: visits, quick presets, discounts, receipts
-- Fuel log: fill-ups, cost and fuel efficiency
-- Health: tyres per wheel, battery, warranties
-- Reminders: insurance, road tax and next service (local notifications)
-- Insights: spend by category, cost of ownership, care score
-- Dashboard warning-light guide
-- Backup and restore to a file you control
-- On-device receipt scanning (OCR)
+## Features
+
+- **Vehicles:** cars, motorcycles, vans and pickups, each with its own colour theme
+- **Fuel:** fill-ups, cost per km and efficiency
+- **Service history:** visits, costs, discounts and when the next service is due
+- **Health:** tyres by wheel position, battery, warranties, insurance and road tax
+- **Reminders:** notifications before a service or renewal is due
+- **Insights:** spending by category, cost of ownership and a care score
+- **Receipt scanning:** fills in a fuel fill-up from a photo of the receipt
+- **Warning-light guide:** what the lights on your dashboard mean
+- **Backup and restore:** one file that you keep wherever you like
+- **Currencies:** pick your own from a full list
+- Light and dark mode
+
+Distances are in kilometres and the app is in English only for now.
+
+## Privacy
+
+- The Android app doesn't ask for internet permission, so it can't send your
+  records anywhere.
+- Android's automatic backup to your Google account is turned off. The only
+  backups are the files you export yourself, so export one before you change
+  phones or uninstall the app.
+- Receipts are read on the phone. This uses Google's ML Kit, which works
+  offline but isn't open source.
+
+## Status
+
+Android only for now. There is no ready-made download yet, so you need to build
+it yourself.
 
 ## Building
 
-Requires the Flutter SDK (stable) and the Android SDK.
+You need the [Flutter SDK](https://docs.flutter.dev/get-started/install)
+(stable) and the Android SDK.
 
 ```bash
 flutter pub get
-flutter run            # on a connected device or emulator
-flutter build apk      # release APK
+flutter run                 # on a connected phone or emulator
+flutter test
+flutter build apk --release
+```
+
+To try it with made-up records on a fresh install:
+
+```bash
+flutter run --dart-define=MILEWARD_DEMO=true
 ```
 
 ## License
