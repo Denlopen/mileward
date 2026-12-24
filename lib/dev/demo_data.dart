@@ -44,7 +44,7 @@ Future<void> seedDemoData(AppDatabase db) async {
       liters: 38.4,
       pricePerLiter: 2.05,
       totalCost: 78.72,
-      station: const Value('Petronas'),
+      station: const Value('Station A'),
       notes: const Value('Full tank after road trip'),
     ),
   );
@@ -52,23 +52,33 @@ Future<void> seedDemoData(AppDatabase db) async {
     FuelLogsCompanion.insert(
       vehicleId: hatchId,
       date: DateTime(2026, 11, 22),
-      odometerKm: 47120,
+      odometerKm: 47050,
       liters: 35.2,
       pricePerLiter: 2.05,
       totalCost: 72.16,
-      station: const Value('Shell'),
+      station: const Value('Station B'),
     ),
   );
   await db.insertFuelLog(
     FuelLogsCompanion.insert(
       vehicleId: hatchId,
       date: DateTime(2026, 12, 3),
-      odometerKm: 48210,
+      odometerKm: 47610,
       liters: 36.8,
       pricePerLiter: 2.05,
       totalCost: 75.44,
-      station: const Value('Petronas'),
-      notes: const Value('Added top-up after low-fuel warning'),
+      station: const Value('Station A'),
+    ),
+  );
+  await db.insertFuelLog(
+    FuelLogsCompanion.insert(
+      vehicleId: hatchId,
+      date: DateTime(2026, 12, 17),
+      odometerKm: 48210,
+      liters: 38.1,
+      pricePerLiter: 2.05,
+      totalCost: 78.11,
+      station: const Value('Station A'),
     ),
   );
 
@@ -81,7 +91,7 @@ Future<void> seedDemoData(AppDatabase db) async {
       liters: 42.1,
       pricePerLiter: 2.05,
       totalCost: 86.305,
-      station: const Value('Caltex'),
+      station: const Value('Station C'),
     ),
   );
   await db.insertFuelLog(
@@ -92,7 +102,7 @@ Future<void> seedDemoData(AppDatabase db) async {
       liters: 40.5,
       pricePerLiter: 2.05,
       totalCost: 83.025,
-      station: const Value('Petronas'),
+      station: const Value('Station A'),
     ),
   );
 
@@ -101,10 +111,10 @@ Future<void> seedDemoData(AppDatabase db) async {
     ServiceVisitsCompanion.insert(
       vehicleId: hatchId,
       date: DateTime(2026, 10, 15),
-      odometerKm: const Value(43000),
+      odometerKm: const Value(45600),
       type: const Value('oilChange'),
       cost: const Value(85.00),
-      notes: const Value('Routine 40k service — oil + filter'),
+      notes: const Value('Oil and filter'),
     ),
   );
   await db.insertServiceVisit(
@@ -127,7 +137,7 @@ Future<void> seedDemoData(AppDatabase db) async {
       odometerKm: const Value(55000),
       type: const Value('inspection'),
       cost: const Value(120.00),
-      notes: const Value('JPJ inspection pass'),
+      notes: const Value('Passed'),
     ),
   );
 
@@ -163,7 +173,6 @@ Future<void> seedDemoData(AppDatabase db) async {
       size: const Value('205/55R16'),
       fittingDate: DateTime(2024, 3, 15),
       odometerKm: const Value(28000),
-      replacementDate: Value(DateTime(2026, 11, 28)),
     ),
   );
   await db.insertTyre(
@@ -175,7 +184,6 @@ Future<void> seedDemoData(AppDatabase db) async {
       size: const Value('205/55R16'),
       fittingDate: DateTime(2024, 3, 15),
       odometerKm: const Value(28000),
-      replacementDate: Value(DateTime(2026, 11, 28)),
     ),
   );
 
@@ -214,7 +222,25 @@ Future<void> seedDemoData(AppDatabase db) async {
       roadTaxType: RoadTaxType.privateVehicle,
       expiryDate: DateTime(2027, 6, 1),
       receiptNumber: const Value('RT-2026-884321'),
-      notes: const Value('Renewed online via JPJ'),
+      notes: const Value('Renewed online'),
+    ),
+  );
+
+  // Demo battery and warranty for Acme Hatch.
+  await db.insertBattery(
+    BatteriesCompanion.insert(
+      vehicleId: hatchId,
+      brand: 'Brand C',
+      installedDate: DateTime(2025, 9, 12),
+      warrantyExpiry: Value(DateTime(2027, 3, 12)),
+    ),
+  );
+  await db.insertWarranty(
+    WarrantiesCompanion.insert(
+      vehicleId: hatchId,
+      warrantyType: 'manufacturer',
+      startDate: DateTime(2021, 4, 1),
+      expiryDate: DateTime(2027, 4, 1),
     ),
   );
 
