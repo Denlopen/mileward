@@ -109,6 +109,12 @@ void main() {
     await tester.enterText(_field('Odometer now'), '48210');
     await setDate(tester, 'Date', serviced);
     await tester.enterText(_field('Odometer at that service'), '45000');
+    // A gap instead of a reading is caught before moving on.
+    await tester.enterText(_field('Odometer when due'), '7000');
+    await press(tester, 'Continue');
+    expect(find.textContaining('not the gap'), findsOneWidget);
+    await tester.enterText(_field('Odometer when due'), '52000');
+    await setDate(tester, 'Due date', addMonths(today, 7));
     await press(tester, 'Continue');
 
     await setDate(tester, 'Insurance ends', addMonths(today, 5));
@@ -124,6 +130,7 @@ void main() {
     final visit = (await rows(tester, db.select(db.serviceVisits).get)).single;
     expect(visit.date, serviced);
     expect(visit.odometerKm, 45000);
+    expect((visit.nextDueKm, visit.nextDueDate), (52000, addMonths(today, 7)));
     final cover = (await rows(tester, db.select(db.insurances).get)).single;
     expect(cover.expiryDate, addMonths(today, 5));
     expect(cover.startDate, addMonths(addMonths(today, 5), -12));
@@ -137,7 +144,7 @@ void main() {
     await unmount(tester, db);
   });
 
-  testWidgets('a motorcycle starts with its own interval and road tax', (
+  testWidgets('a motorcycle starts with its own fuel and road tax', (
     tester,
   ) async {
     await start(tester);
@@ -153,7 +160,6 @@ void main() {
     await tester.enterText(_field('Plate number'), 'XYZ 15');
     await press(tester, 'Continue');
     await press(tester, 'Continue');
-    expect(find.textContaining('3 months or 3,000 km'), findsOneWidget);
     await press(tester, 'Continue');
     await setDate(tester, 'Road tax ends', addMonths(DateTime.now(), 6));
     await press(tester, 'Finish');
@@ -161,8 +167,6 @@ void main() {
     final bike = (await allVehicles(tester, db)).single;
     expect(bike.vehicleType, 'motorcycle');
     expect(bike.fuelType, 'petrol');
-    expect(bike.serviceIntervalKm, 3000);
-    expect(bike.serviceIntervalMonths, 3);
     final tax = (await rows(tester, db.select(db.roadTaxes).get)).single;
     expect(tax.roadTaxType, RoadTaxType.motorcycle);
     await unmount(tester, db);
@@ -183,7 +187,6 @@ void main() {
     final pickup = (await allVehicles(tester, db)).single;
     expect(pickup.vehicleType, 'pickup');
     expect(pickup.fuelType, 'diesel');
-    expect(pickup.serviceIntervalKm, 10000);
     await unmount(tester, db);
   });
 
@@ -240,13 +243,12 @@ void main() {
     );
     await press(tester, 'Continue');
     await press(tester, 'Continue');
-    expect(find.textContaining('6,000 mi after the last'), findsOneWidget);
     await tester.enterText(_field('Odometer now'), '30000');
     await press(tester, 'Continue');
     await press(tester, 'Finish');
     expect(scope.read(unitsProvider), Units.us);
     final car = (await allVehicles(tester, db)).single;
-    expect((car.odometerKm, car.serviceIntervalKm), (48280, 9656));
+    expect(car.odometerKm, 48280);
     await unmount(tester, db);
   });
 

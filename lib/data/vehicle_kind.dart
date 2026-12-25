@@ -74,7 +74,7 @@ enum VehicleKind {
   /// Its [WheelPosition]s, front to rear.
   final List<String> wheels;
 
-  /// The service interval it starts with.
+  /// The service interval it started with before schema v13.
   final int serviceKm;
   final int serviceMonths;
 

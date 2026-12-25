@@ -189,6 +189,15 @@ void main() {
             );
           ''');
           raw.execute('''
+    CREATE TABLE service_visits (
+      id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+      vehicle_id INTEGER NOT NULL REFERENCES vehicles (id) ON DELETE CASCADE,
+      date INTEGER NOT NULL, odometer_km INTEGER NULL, type TEXT NULL,
+      cost REAL NULL, discount REAL NULL, notes TEXT NULL,
+      created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER))
+    );
+          ''');
+          raw.execute('''
             CREATE TABLE insurances (
               id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
               vehicle_id INTEGER NOT NULL REFERENCES vehicles (id) ON DELETE CASCADE,

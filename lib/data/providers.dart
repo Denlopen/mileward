@@ -98,12 +98,3 @@ final roadTaxesProvider = StreamProvider.autoDispose.family<List<RoadTax>, int>(
     return db.watchRoadTaxes(vehicleId);
   },
 );
-
-/// Next service for a vehicle: (due date, km remaining). Recomputed when the
-/// vehicle or its service visits change. Both null when nothing is known.
-final serviceDueProvider = FutureProvider.autoDispose
-    .family<(DateTime?, int?), int>((ref, vehicleId) {
-      ref.watch(serviceVisitsProvider(vehicleId));
-      ref.watch(vehiclesProvider);
-      return ref.watch(databaseProvider).computeNextServiceDue(vehicleId);
-    });

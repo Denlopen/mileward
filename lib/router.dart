@@ -152,8 +152,13 @@ GoRouter buildRouter() => GoRouter(
     ),
     GoRoute(
       path: '/service/new',
-      pageBuilder: (context, state) =>
-          _spring(state, ServiceFormScreen(vehicleId: _vehicle(state))),
+      pageBuilder: (context, state) => _spring(
+        state,
+        ServiceFormScreen(
+          vehicleId: _vehicle(state),
+          type: state.uri.queryParameters['type'],
+        ),
+      ),
     ),
     GoRoute(
       path: '/service/:id/edit',

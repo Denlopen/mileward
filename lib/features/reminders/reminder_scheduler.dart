@@ -35,14 +35,11 @@ class ReminderScheduler {
 
   Future<List<PlannedReminder>> plan() async {
     final vehicles = await db.select(db.vehicles).get();
-    final serviceDue = <int, DateTime?>{
-      for (final v in vehicles) v.id: (await db.computeNextServiceDue(v.id)).$1,
-    };
     return planReminders(
       vehicles: vehicles,
       insurances: await db.select(db.insurances).get(),
       roadTaxes: await db.select(db.roadTaxes).get(),
-      serviceDue: serviceDue,
+      serviceVisits: await db.select(db.serviceVisits).get(),
       now: _clock(),
     );
   }

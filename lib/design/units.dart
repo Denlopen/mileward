@@ -74,18 +74,6 @@ enum Units {
     return toKm(d) > 2000000 ? 'That reading looks too high' : null;
   }
 
-  /// The same for a service interval, where 0 turns it off.
-  String? checkInterval(String? raw) {
-    if ((raw ?? '').trim().isEmpty) return null;
-    final d = _digits(raw);
-    if (d == null || d < 0) return '${_askWhole}10000';
-    final least = miles ? 600 : 1000;
-    if (d != 0 && d < least) {
-      return 'Use 0 to turn off, or at least $least $distanceUnit';
-    }
-    return toKm(d) > 1000000 ? 'That interval looks too high' : null;
-  }
-
   /// A usual service interval, to the nearest 500 miles rather than 6,214.
   int usualInterval(int km) =>
       miles ? toKm((km / _kmPerMile / 500).round() * 500) : km;

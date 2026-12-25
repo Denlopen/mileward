@@ -42,7 +42,8 @@ Map<String, Tyre> tyresByWheel(List<Tyre> tyres) {
 /// a fill-up pays for the distance since the previous one), oldest first,
 /// at most [last] values.
 List<double> costPerKmSeries(List<FuelLog> logs, {int last = 10}) {
-  final sorted = [...logs]..sort((a, b) => a.odometerKm.compareTo(b.odometerKm));
+  final sorted = [...logs]
+    ..sort((a, b) => a.odometerKm.compareTo(b.odometerKm));
   final out = <double>[];
   for (var i = 1; i < sorted.length; i++) {
     final d = sorted[i].odometerKm - sorted[i - 1].odometerKm;
@@ -54,7 +55,8 @@ List<double> costPerKmSeries(List<FuelLog> logs, {int last = 10}) {
 /// Litres per 100 km over all fill-ups (full-tank method), or null
 /// without a usable pair.
 double? litresPer100Km(List<FuelLog> logs) {
-  final sorted = [...logs]..sort((a, b) => a.odometerKm.compareTo(b.odometerKm));
+  final sorted = [...logs]
+    ..sort((a, b) => a.odometerKm.compareTo(b.odometerKm));
   var km = 0;
   var litres = 0.0;
   for (var i = 1; i < sorted.length; i++) {
@@ -68,21 +70,23 @@ double? litresPer100Km(List<FuelLog> logs) {
 
 /// How far through its period [item] is (0 = just done, 1 = due now),
 /// or null when there's nothing to measure against.
-double? dueProgress(DueItem item, Vehicle v, DateTime now) {
+double? dueProgress(DueItem item, DateTime now) {
   final days = item.daysFrom(now);
   if (item.kind != DueKind.service) {
     // Insurance and road tax run for a year.
     return days == null ? null : (1 - days / 365).clamp(0, 1).toDouble();
   }
   final parts = <double>[];
-  final months = v.serviceIntervalMonths;
-  if (days != null && months > 0) {
-    parts.add(1 - days / (months * 30.44));
+  final visit = item.visit;
+  if (visit == null) return null;
+  final due = item.date;
+  if (days != null && due != null) {
+    final span = daysUntil(due, visit.date);
+    if (span > 0) parts.add(1 - days / span);
   }
-  final km = item.kmLeft;
-  final interval = v.serviceIntervalKm;
-  if (km != null && interval > 0) {
-    parts.add(1 - km / interval);
+  final km = item.kmLeft, dueKm = visit.nextDueKm, from = visit.odometerKm;
+  if (km != null && dueKm != null && from != null && dueKm > from) {
+    parts.add(1 - km / (dueKm - from));
   }
   if (parts.isEmpty) return null;
   return parts.reduce(math.max).clamp(0, 1).toDouble();

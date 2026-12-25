@@ -18,6 +18,7 @@ import '../more/currency.dart';
 import '../more/units.dart';
 import '../../design/units.dart';
 import '../reminders/reminder_scheduler.dart';
+import '../service/service_form_logic.dart';
 import '../vehicles/kind_picker.dart';
 import '../vehicles/vehicle_form_logic.dart';
 import 'welcome_view.dart' show welcomeSkippedProvider;
@@ -44,10 +45,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   final _plate = TextEditingController();
   final _odometer = TextEditingController();
   final _serviceKm = TextEditingController();
+  final _nextKm = TextEditingController();
   VehicleKind _kind = VehicleKind.car;
   String _fuel = 'petrol';
   NamedColor? _paint;
   DateTime? _serviced;
+  DateTime? _nextService;
   DateTime? _insuranceEnds;
   DateTime? _roadTaxEnds;
   // Not asked: the phone's time zone says it, and More changes it.
@@ -70,7 +73,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   @override
   void dispose() {
     _pages.dispose();
-    for (final c in [_make, _model, _plate, _odometer, _serviceKm]) {
+    for (final c in [_make, _model, _plate, _odometer, _serviceKm, _nextKm]) {
       c.dispose();
     }
     super.dispose();
@@ -152,8 +155,6 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         model: _model.text.trim(),
         plate: normalizePlate(_plate.text),
         vehicleType: Value(_kind.name),
-        serviceIntervalKm: Value(_units.usualInterval(_kind.serviceKm)),
-        serviceIntervalMonths: Value(_kind.serviceMonths),
         fuelType: Value(_fuel),
         odometerKm: Value(km ?? 0),
         odometerUpdatedAt: Value(km != null ? DateTime.now() : null),
@@ -168,6 +169,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           date: date,
           odometerKm: Value(_units.readKm(_serviceKm.text)),
           type: const Value(ServiceVisitType.general),
+          nextDueKm: Value(_units.readKm(_nextKm.text)),
+          nextDueDate: Value(_nextService),
         ),
       );
     }
@@ -205,6 +208,16 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     }
     return null;
   }
+
+  /// Also speaks for the due date, which has no line of its own.
+  String? _checkNext(String? raw) =>
+      _units.checkOdometer(raw) ??
+      checkDue(
+        km: _units.readKm(_serviceKm.text),
+        date: _serviced,
+        nextKm: _units.readKm(raw),
+        nextDate: _nextService,
+      );
 
   /// One step: a title, a line about it, then its fields.
   Widget _page(int step, String title, String text, List<Widget> fields) {
@@ -352,9 +365,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   Widget _service() => _page(
     2,
     'Service',
-    'The next one is due ${_kind.serviceMonths} months or '
-        '${_units.distance(_units.usualInterval(_kind.serviceKm))} '
-        'after the last. Fill in what you know.',
+    'The workshop sticker says when the next one is due. '
+        'Fill in what you know.',
     [
       FormGroup(
         children: [
@@ -389,6 +401,30 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: TextInputAction.done,
             validator: _checkServiceKm,
+          ),
+        ],
+      ),
+      FormGroup(
+        header: 'Next service',
+        children: [
+          DateField(
+            label: 'Due date',
+            value: _nextService,
+            firstDate: DateTime(2000),
+            lastDate: DateTime(2040),
+            onChanged: (d) => setState(() => _nextService = d),
+            onCleared: () => setState(() => _nextService = null),
+          ),
+          TextFormField(
+            controller: _nextKm,
+            decoration: fieldDeco(
+              'Odometer when due',
+              suffix: _units.distanceUnit,
+            ),
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            textInputAction: TextInputAction.done,
+            validator: _checkNext,
           ),
         ],
       ),

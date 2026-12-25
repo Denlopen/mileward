@@ -207,6 +207,7 @@ void main() {
         date: DateTime.now().subtract(const Duration(days: 60)),
         odometerKm: const Value(48000),
         type: const Value(ServiceVisitType.oilChange),
+        nextDueKm: const Value(58000),
       ),
     ),
     (t, db, v) async {
@@ -217,8 +218,8 @@ void main() {
       await _save(t, 'Add fill-up');
 
       expect((await allVehicles(t, db)).single.odometerKm, 58100);
-      final due = await t.runAsync(() => db.computeNextServiceDue(v));
-      expect(due!.$2, -100);
+      expect(find.text('Oil change overdue'), findsOneWidget);
+      expect(find.text('100 km over', findRichText: true), findsOneWidget);
     },
   );
 
@@ -542,34 +543,6 @@ void main() {
     );
     expect(await _all(t, db.select(db.batteries).get), isEmpty);
   });
-
-  _logTest(
-    'only an oil change or a general visit restarts the service countdown',
-    before: (db, v) => db.insertServiceVisit(
-      ServiceVisitsCompanion.insert(
-        vehicleId: v,
-        date: DateTime(2026, 7),
-        odometerKm: const Value(39000),
-        type: const Value(ServiceVisitType.oilChange),
-      ),
-    ),
-    (t, db, v) async {
-      Future<int?> left() async =>
-          (await t.runAsync(() => db.computeNextServiceDue(v)))!.$2;
-      Future<void> visit(String type) async {
-        await _open(t, 'Service or repair');
-        await t.enterText(_field('Odometer (optional)'), '48210');
-        await tapVisible(t, find.widgetWithText(ChoiceChip, type));
-        await _save(t, 'Add service visit');
-      }
-
-      expect(await left(), 790);
-      await visit('Battery');
-      expect(await left(), 790);
-      await visit('General');
-      expect(await left(), 10000);
-    },
-  );
 
   _logTest('an odometer typo is questioned, not blocked', (t, db, v) async {
     await _open(t, 'Fill-up');

@@ -65,17 +65,41 @@ void main() {
       receipt_number TEXT NULL, notes TEXT NULL,
       created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER))
     );""";
-  const vehiclesStub =
-      'CREATE TABLE vehicles (id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT);';
+  const v9Vehicles = '''
+    CREATE TABLE vehicles (
+      id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+      make TEXT NOT NULL, model TEXT NOT NULL, year INTEGER NULL,
+      plate TEXT NOT NULL, nickname TEXT NULL,
+      fuel_type TEXT NOT NULL DEFAULT 'petrol',
+      odometer_km INTEGER NOT NULL DEFAULT 0,
+      odometer_updated_at INTEGER NULL,
+      created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)),
+      paint_name TEXT NULL, paint_argb INTEGER NULL,
+      tint_source TEXT NOT NULL DEFAULT 'paint',
+      custom_tint_argb INTEGER NULL,
+      service_interval_km INTEGER NOT NULL DEFAULT 10000,
+      service_interval_months INTEGER NOT NULL DEFAULT 6
+    );''';
+  const v4Visits = '''
+    CREATE TABLE service_visits (
+      id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+      vehicle_id INTEGER NOT NULL REFERENCES vehicles (id) ON DELETE CASCADE,
+      date INTEGER NOT NULL, odometer_km INTEGER NULL, type TEXT NULL,
+      cost REAL NULL, discount REAL NULL, notes TEXT NULL,
+      created_at INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER))
+    );''';
 
   test('v10 upgrades to v11: keeps rows, adds empty premium and amount',
       () async {
     final db = AppDatabase(NativeDatabase.memory(
       setup: (raw) {
-        raw.execute(vehiclesStub);
+        raw.execute(v9Vehicles);
+        raw.execute(v4Visits);
         raw.execute(v9Insurances);
         raw.execute(v10RoadTaxes);
-        raw.execute('INSERT INTO vehicles (id) VALUES (1);');
+        raw.execute(
+          "INSERT INTO vehicles (id, make, model, plate) VALUES (1, 'Acme', 'Hatch', 'A 1');",
+        );
         raw.execute(
           "INSERT INTO insurances (vehicle_id, insurance_type, start_date, expiry_date) "
           "VALUES (1, 'comprehensive', 1767225600, 1798761600);",
@@ -103,7 +127,8 @@ void main() {
   test('v9 upgrades to v11: creates road_taxes with amount', () async {
     final db = AppDatabase(NativeDatabase.memory(
       setup: (raw) {
-        raw.execute(vehiclesStub);
+        raw.execute(v9Vehicles);
+        raw.execute(v4Visits);
         raw.execute(v9Insurances);
         raw.execute('PRAGMA user_version = 9;');
       },
@@ -114,6 +139,54 @@ void main() {
     // Both new columns exist and are writable.
     await db.customStatement('SELECT premium FROM insurances');
     await db.customStatement('SELECT amount FROM road_taxes');
+    await db.close();
+  });
+
+  test('v12 upgrades to v13: a chosen interval stays, a guess goes', () async {
+    int at(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(v9Vehicles);
+          raw.execute(
+            "ALTER TABLE vehicles ADD COLUMN vehicle_type TEXT NOT NULL DEFAULT 'car';",
+          );
+          raw.execute(v4Visits);
+          for (final (id, kind, km, months) in [
+            (1, 'car', 5000, 6), // Only the distance was changed.
+            (2, 'car', 10000, 6),
+            (3, 'motorcycle', 3000, 3),
+            (4, 'car', 9656, 12), // The guess in miles.
+            (5, 'car', 0, 0),
+          ]) {
+            raw.execute(
+              'INSERT INTO vehicles (id, make, model, plate, vehicle_type, '
+              "service_interval_km, service_interval_months) VALUES ($id, 'Acme', "
+              "'Hatch', 'A $id', '$kind', $km, $months);",
+            );
+            raw.execute(
+              'INSERT INTO service_visits (vehicle_id, date, odometer_km, type) '
+              "VALUES ($id, ${at(DateTime(2026, 6, 1))}, 45000, 'oilChange'), "
+              "($id, ${at(DateTime(2026, 7, 1))}, 46000, 'battery');",
+            );
+          }
+          raw.execute('PRAGMA user_version = 12;');
+        },
+      ),
+    );
+    final visits = await db.select(db.serviceVisits).get();
+    expect(
+      [
+        for (final v in visits)
+          if (v.nextDueKm != null || v.nextDueDate != null)
+            (v.vehicleId, v.type, v.nextDueKm, v.nextDueDate),
+      ],
+      [
+        (1, 'oilChange', 50000, null),
+        (4, 'oilChange', null, DateTime(2027, 6, 1)),
+      ],
+    );
+    expect(visits, hasLength(10));
     await db.close();
   });
 }

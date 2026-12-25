@@ -12,20 +12,15 @@ void main() {
   ) async {
     final db = AppDatabase(NativeDatabase.memory());
     final id = await addHatch(tester, db);
-    // Last service at 47,000 km; car is at 48,210 with a 1,000 km interval.
+    // Last service at 47,000 km; car is at 48,210 and it was due at 48,000.
     await tester.runAsync(
       () => db.insertServiceVisit(
         ServiceVisitsCompanion.insert(
           vehicleId: id,
           date: DateTime.now().subtract(const Duration(days: 20)),
           odometerKm: const Value(47000),
+          nextDueKm: const Value(48000),
         ),
-      ),
-    );
-    await tester.runAsync(
-      () => db.updateVehicle(
-        id,
-        const VehiclesCompanion(serviceIntervalKm: Value(1000)),
       ),
     );
     await pumpApp(tester, db);

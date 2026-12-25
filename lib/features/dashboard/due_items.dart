@@ -1,7 +1,7 @@
 /// What the dashboard's "Due next" lists, most urgent first. Pure Dart,
 /// easy to test.
 ///
-/// - Service: the vehicle's next service by date and/or km.
+/// - Service: each one the owner gave a due point (see [currentDues]).
 /// - Insurance: the current policy's expiry (see [currentInsurance]).
 /// - Road tax: the latest record's expiry.
 ///
@@ -13,7 +13,12 @@ import 'package:intl/intl.dart';
 
 import '../health/cover_logic.dart';
 import '../../design/dates.dart';
+
+import 'dart:math';
+
 import '../../data/database.dart';
+import '../service/service_due.dart';
+import '../service/service_form_logic.dart';
 
 const kDueSoonKm = 1000;
 
@@ -30,6 +35,7 @@ class DueItem {
     this.date,
     this.kmLeft,
     this.note,
+    this.visit,
   });
 
   final DueKind kind;
@@ -46,9 +52,12 @@ class DueItem {
   /// Extra context, e.g. the insurer.
   final String? note;
 
-  /// Short name: Service, Insurance or Road tax.
+  /// Service only: the visit that says when the next one is due.
+  final ServiceVisit? visit;
+
+  /// Short name: Insurance, Road tax, or the service, such as Coolant.
   String get name => switch (kind) {
-    DueKind.service => 'Service',
+    DueKind.service => visit == null ? 'Service' : visitTitle(visit!),
     DueKind.insurance => 'Insurance',
     DueKind.roadTax => 'Road tax',
   };
@@ -96,18 +105,22 @@ DueItem? _expiry(
 }
 
 List<DueItem> dueItems({
-  /// (date, km remaining) from [AppDatabase.computeNextServiceDue].
-  required (DateTime?, int?)? service,
+  required List<ServiceVisit> visits,
+
+  /// The vehicle's own reading; 0 when it isn't known.
+  required int odometerKm,
   required List<Insurance> insurances,
   required List<RoadTax> roadTaxes,
   required DateTime now,
 }) {
   final items = <DueItem>[];
 
-  final serviceDate = service?.$1;
-  final km = service?.$2;
-  if (serviceDate != null || km != null) {
-    final days = serviceDate == null ? null : daysUntil(serviceDate, now);
+  for (final visit in currentDues(visits)) {
+    final date = visit.nextDueDate;
+    final dueKm = visit.nextDueKm;
+    final km = dueKm == null || odometerKm == 0 ? null : dueKm - odometerKm;
+    if (date == null && km == null) continue;
+    final days = date == null ? null : daysUntil(date, now);
     final overdue = (days != null && days < 0) || (km != null && km < 0);
     final soon =
         (days != null && days <= kExpiringSoonDays) ||
@@ -115,22 +128,24 @@ List<DueItem> dueItems({
     final urgency = overdue
         ? DueUrgency.overdue
         : (soon ? DueUrgency.soon : DueUrgency.later);
+    final name = visitTitle(visit);
     items.add(
       DueItem(
         kind: DueKind.service,
         urgency: urgency,
         title: switch (urgency) {
-          DueUrgency.overdue => 'Service overdue',
-          DueUrgency.soon => 'Service due soon',
-          DueUrgency.later => 'Next service',
+          DueUrgency.overdue => '$name overdue',
+          DueUrgency.soon => '$name due soon',
+          DueUrgency.later => name,
         },
         detail: [
-          if (serviceDate != null) fmtDate.format(serviceDate),
+          if (date != null) fmtDate.format(date),
           if (km != null)
             km < 0 ? '${_km.format(-km)} km over' : '${_km.format(km)} km left',
         ].join(' · '),
-        date: serviceDate,
+        date: date,
         kmLeft: km,
+        visit: visit,
       ),
     );
   }
@@ -155,13 +170,20 @@ List<DueItem> dueItems({
   );
   if (rt != null) items.add(rt);
 
-  // Most urgent first; within a level, soonest date first (no date last).
+  // Most urgent first; within a level, whatever comes first. Only to put
+  // them in order, distance counts as days at the rate the two "soon" limits
+  // share.
+  double wait(DueItem it) {
+    final date = it.date, km = it.kmLeft;
+    return min(
+      date == null ? double.infinity : daysUntil(date, now).toDouble(),
+      km == null ? double.infinity : km * kExpiringSoonDays / kDueSoonKm,
+    );
+  }
+
   items.sort((a, b) {
     final u = a.urgency.index.compareTo(b.urgency.index);
-    if (u != 0) return u;
-    final ad = a.date, bd = b.date;
-    if (ad == null || bd == null) return ad == null ? (bd == null ? 0 : 1) : -1;
-    return ad.compareTo(bd);
+    return u != 0 ? u : wait(a).compareTo(wait(b));
   });
   return items;
 }

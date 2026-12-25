@@ -12,6 +12,7 @@ import '../../widgets/money.dart';
 import '../../widgets/units_scope.dart';
 import '../../widgets/grouped.dart';
 import '../../design/dates.dart';
+import 'service_due.dart';
 import 'service_form_logic.dart';
 
 /// History tab: what servicing has cost, then every visit on a timeline
@@ -81,6 +82,7 @@ class ServiceScreen extends ConsumerWidget {
 
     final now = DateTime.now();
     final sorted = [...entries]..sort((a, b) => b.date.compareTo(a.date));
+    final counting = {for (final v in currentDues(entries)) v.id};
     final byYear = <int, List<ServiceVisit>>{};
     for (final e in sorted) {
       byYear.putIfAbsent(e.date.year, () => []).add(e);
@@ -144,7 +146,7 @@ class ServiceScreen extends ConsumerWidget {
                       size: 30,
                     ),
               const SizedBox(height: 4),
-              Text(_visitTitle(last), style: text.bodySmall),
+              Text(visitTitle(last), style: text.bodySmall),
             ],
           ),
         ),
@@ -182,6 +184,7 @@ class ServiceScreen extends ConsumerWidget {
                   key: ValueKey(visits[i].id),
                   visit: visits[i],
                   vehicleId: vehicle.id,
+                  counting: counting.contains(visits[i].id),
                   first: i == 0,
                   last: i == visits.length - 1,
                 ),
@@ -193,11 +196,6 @@ class ServiceScreen extends ConsumerWidget {
   }
 }
 
-String _visitTitle(ServiceVisit e) => switch (e.type) {
-  null || ServiceVisitType.general => 'Service',
-  final t => serviceVisitTypeLabel(t),
-};
-
 /// One visit: odometer on the left, a dot on the line, then what was done
 /// and what it cost.
 class _TimelineRow extends StatelessWidget {
@@ -205,11 +203,15 @@ class _TimelineRow extends StatelessWidget {
     super.key,
     required this.visit,
     required this.vehicleId,
+    required this.counting,
     required this.first,
     required this.last,
   });
   final ServiceVisit visit;
   final int vehicleId;
+
+  /// Its due point is the one that counts, not that of a later visit.
+  final bool counting;
   final bool first;
   final bool last;
 
@@ -284,12 +286,17 @@ class _TimelineRow extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(_visitTitle(e), style: text.bodyLarge),
+                          Text(visitTitle(e), style: text.bodyLarge),
                           const SizedBox(height: 2),
                           Text(
                             fmtDayMonth.format(e.date),
                             style: text.bodySmall,
                           ),
+                          if (counting)
+                            Text(
+                              'Next ${[if (e.nextDueKm != null) unitsOf(context).distance(e.nextDueKm!), if (e.nextDueDate != null) fmtDate.format(e.nextDueDate!)].join(' or ')}',
+                              style: text.bodySmall,
+                            ),
                           if (note != null && note.isNotEmpty)
                             Text(
                               note,

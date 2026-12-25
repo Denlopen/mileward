@@ -41,7 +41,7 @@ void main() {
     await tester.tap(find.text('Coolant'));
     await settle(tester);
     await settle(tester);
-    await tapVisible(tester, find.byType(DateField));
+    await tapVisible(tester, find.byType(DateField).first);
     await tester.tap(
       find.descendant(
         of: find.byType(CalendarDatePicker),

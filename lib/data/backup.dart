@@ -10,6 +10,7 @@ library;
 import 'package:drift/drift.dart';
 
 import 'database.dart';
+import 'own_intervals.dart';
 import 'vehicle_kind.dart';
 
 const kBackupApp = 'mileward';
@@ -171,6 +172,9 @@ Future<Map<String, int>> restoreBackup(AppDatabase db, Object? json) async {
         b.insertAll(db.insurances, insurances);
         b.insertAll(db.roadTaxes, roadTaxes);
       });
+      if ((json! as Map)['schemaVersion'] as int < 13) {
+        await keepOwnIntervals(db);
+      }
     });
   } catch (_) {
     // e.g. a record pointing at a vehicle that is not in the file.

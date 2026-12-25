@@ -94,11 +94,19 @@ void main() {
   });
 
   test('service: 7 days before and on the due date', () async {
-    // Default 6-month interval from 15 Jun => due 15 Dec.
     await db.insertServiceVisit(
       ServiceVisitsCompanion.insert(
         vehicleId: hatch,
         date: DateTime(2026, 6, 15),
+        type: const Value(ServiceVisitType.coolant),
+        nextDueDate: Value(DateTime(2026, 12, 15)),
+      ),
+    );
+    // Without a due date there is nothing to remind about.
+    await db.insertServiceVisit(
+      ServiceVisitsCompanion.insert(
+        vehicleId: hatch,
+        date: DateTime(2026, 6, 20),
       ),
     );
     final r = await plan();
@@ -106,8 +114,8 @@ void main() {
       DateTime(2026, 12, 8, 9),
       DateTime(2026, 12, 15, 9),
     ]);
-    expect(r[0].title, 'Service due in 7 days');
-    expect(r[1].body, 'Acme Hatch (ABC 1234) is due for a service today.');
+    expect(r[0].title, 'Coolant due in 7 days');
+    expect(r[1].body, 'Acme Hatch (ABC 1234): coolant due today.');
   });
 
   test('a nickname names the vehicle', () async {

@@ -45,6 +45,8 @@ Future<void> seedEverything(AppDatabase db) async {
       cost: const Value(200),
       discount: const Value(20),
       notes: const Value('5W-30'),
+      nextDueKm: const Value(52000),
+      nextDueDate: Value(DateTime(2027, 1, 1)),
     ),
   );
   await db.insertTyre(

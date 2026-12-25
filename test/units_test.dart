@@ -114,9 +114,6 @@ void main() {
   test('checks speak the chosen units', () {
     expect(_us.checkOdometer('12.5'), contains('miles'));
     expect(_us.checkOdometer('1300000'), isNotNull); // over 2,000,000 km
-    expect(_us.checkInterval('599'), contains('600 mi'));
-    expect(_us.checkInterval('600'), isNull);
-    expect(_us.checkInterval('0'), isNull);
     expect(validateOdometer('', _us), isNotNull);
     expect(validateVolume('', _us), 'Enter the gallons');
     expect(validateVolume('60', _us), isNotNull); // 227 L
@@ -225,17 +222,16 @@ void main() {
     await unmount(tester, db);
   });
 
-  testWidgets('saving a vehicle in miles keeps its reading and interval', (
+  testWidgets('saving a vehicle in miles keeps its reading', (
     tester,
   ) async {
     final db = AppDatabase(NativeDatabase.memory());
     final v = await addHatch(tester, db);
     await _open(tester, db, VehicleFormScreen(vehicleId: v));
     expect(_text(tester, 'Odometer'), '29956');
-    expect(_text(tester, 'Service interval (mi)'), '6214');
     await _press(tester, 'Save changes');
     final car = (await allVehicles(tester, db)).single;
-    expect((car.odometerKm, car.serviceIntervalKm), (48210, 10000));
+    expect(car.odometerKm, 48210);
     await unmount(tester, db);
   });
 
@@ -301,7 +297,7 @@ void main() {
       );
     }
     final car = (await allVehicles(tester, db)).single;
-    expect((car.odometerKm, car.serviceIntervalKm), (48210, 10000));
+    expect(car.odometerKm, 48210);
     expect(tester.takeException(), isNull);
     await unmount(tester, db);
   });

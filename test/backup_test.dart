@@ -62,6 +62,21 @@ void main() {
     expect(all.map((v) => v.vehicleType), everyElement('car'));
   });
 
+  test('an interval chosen before v13 comes back as a due point', () async {
+    final json = await exportJson(source) as Map<String, dynamic>;
+    json['schemaVersion'] = 12;
+    for (final row in (json['tables'] as Map)['service_visits'] as List) {
+      (row as Map)
+        ..remove('nextDueKm')
+        ..remove('nextDueDate');
+    }
+    await restoreBackup(target, json);
+    // 5,000 km and 3 months after 47,000 km on 1 Oct 2026.
+    final visit = await target.select(target.serviceVisits).getSingle();
+    expect(visit.nextDueKm, 52000);
+    expect(visit.nextDueDate, DateTime(2027, 1, 1));
+  });
+
   test('a motorcycle and its tyres survive a backup', () async {
     final id = await source.insertVehicle(
       VehiclesCompanion.insert(

@@ -65,17 +65,12 @@ void main() {
   });
 
   test('due progress takes the further of time and distance', () {
-    final v = Vehicle(
+    final visit = ServiceVisit(
       id: 1,
-      make: 'Acme',
-      model: 'Hatch',
-      plate: 'ABC 1234',
-      fuelType: 'petrol',
-      odometerKm: 48000,
-      tintSource: 'paint',
-      serviceIntervalKm: 10000,
-      serviceIntervalMonths: 6,
-      vehicleType: 'car',
+      vehicleId: 1,
+      date: now.subtract(const Duration(days: 91)),
+      odometerKm: 40000,
+      nextDueKm: 50000,
       createdAt: DateTime(2020),
     );
     final service = DueItem(
@@ -85,8 +80,9 @@ void main() {
       detail: '',
       date: now.add(const Duration(days: 91)), // about half the time left
       kmLeft: 2000, // 80% of the distance used
+      visit: visit,
     );
-    expect(dueProgress(service, v, now), closeTo(0.8, 1e-9));
+    expect(dueProgress(service, now), closeTo(0.8, 1e-9));
 
     final roadTax = DueItem(
       kind: DueKind.roadTax,
@@ -95,7 +91,7 @@ void main() {
       detail: '',
       date: now.add(const Duration(days: 73)),
     );
-    expect(dueProgress(roadTax, v, now), closeTo(0.8, 1e-9));
+    expect(dueProgress(roadTax, now), closeTo(0.8, 1e-9));
   });
 
   test('warranty alerts only cover the month around expiry', () {

@@ -47,22 +47,61 @@ void main() {
       ),
     );
 
-    Future<List<DueItem>> items((DateTime?, int?)? service) async => dueItems(
-      service: service,
+    ServiceVisit visit(int id, String? type, {DateTime? due, int? km}) =>
+        ServiceVisit(
+          id: id,
+          vehicleId: v,
+          date: DateTime(2026, 5, id),
+          type: type,
+          createdAt: DateTime(2026),
+          nextDueDate: due,
+          nextDueKm: km,
+        );
+
+    // The car is at 50,000 km.
+    Future<List<DueItem>> items([
+      List<ServiceVisit> visits = const [],
+      int odometerKm = 50000,
+    ]) async => dueItems(
+      visits: visits,
+      odometerKm: odometerKm,
       insurances: await db.select(db.insurances).get(),
       roadTaxes: await db.select(db.roadTaxes).get(),
       now: now,
     );
 
     test('nothing logged gives nothing due', () async {
-      expect(await items(null), isEmpty);
-      expect(await items((null, null)), isEmpty);
+      expect(await items(), isEmpty);
+      // A service without a due point gets no made-up one.
+      expect(await items([visit(1, ServiceVisitType.oilChange)]), isEmpty);
+    });
+
+    test('each service is due at its own point', () async {
+      final r = await items([
+        visit(1, ServiceVisitType.oilChange, km: 55000),
+        visit(2, ServiceVisitType.coolant, due: DateTime(2028, 5)),
+        visit(3, ServiceVisitType.brakePads, km: 49000),
+        visit(4, ServiceVisitType.tyres),
+      ]);
+      expect(r.map((e) => (e.title, e.kmLeft, e.date)), [
+        ('Brake pads overdue', -1000, null),
+        // Nearer than a date years away.
+        ('Oil change', 5000, null),
+        ('Coolant', null, DateTime(2028, 5)),
+      ]);
+    });
+
+    test('km need a known odometer', () async {
+      final oil = visit(1, ServiceVisitType.oilChange, km: 55000);
+      expect(await items([oil], 0), isEmpty);
     });
 
     test('overdue first, then soon, then later by date', () async {
       await insurance(DateTime(2027, 6, 1), provider: 'Insurer A'); // later
       await roadTax(DateTime(2026, 12, 20)); // soon
-      final r = await items((DateTime(2026, 11, 1), -300)); // overdue
+      final r = await items([
+        visit(1, null, due: DateTime(2026, 11, 1), km: 49700),
+      ]); // overdue
       expect(r.map((e) => e.kind), [
         DueKind.service,
         DueKind.roadTax,
@@ -79,7 +118,7 @@ void main() {
     test('expired and expiring today', () async {
       await insurance(DateTime(2026, 12, 1));
       await roadTax(DateTime(2026, 12, 4));
-      final r = await items(null);
+      final r = await items();
       expect(r[0].title, 'Insurance expired');
       expect(r[0].detail, 'Expired 1 Dec 2026');
       expect(r[1].title, 'Road tax expires soon');
@@ -95,7 +134,7 @@ void main() {
       );
       await roadTax(DateTime(2025, 12, 1));
       await roadTax(DateTime(2026, 12, 31));
-      final r = await items(null);
+      final r = await items();
       expect(r, hasLength(2));
       expect(r.map((e) => e.date), [
         DateTime(2026, 12, 31),
@@ -107,7 +146,7 @@ void main() {
       'a km-only service sorts after dated items at the same level',
       () async {
         await roadTax(DateTime(2026, 12, 15));
-        final r = await items((null, 500));
+        final r = await items([visit(1, null, km: 50500)]);
         expect(r.map((e) => e.kind), [DueKind.roadTax, DueKind.service]);
         expect(r[1].detail, '500 km left');
       },

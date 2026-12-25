@@ -5,7 +5,7 @@
 /// validated text into the value to store.
 library;
 
-import '../../data/database.dart' show ServiceVisitType;
+import '../../data/database.dart' show ServiceVisit, ServiceVisitType;
 import '../../design/currency.dart';
 
 /// Display label for a [ServiceVisitType] value.
@@ -22,6 +22,34 @@ String serviceVisitTypeLabel(String type) => switch (type) {
   ServiceVisitType.general => 'General',
   _ => type,
 };
+
+/// What a visit is called in lists: a general one is just a service.
+String visitTitle(ServiceVisit v) => switch (v.type) {
+  null || ServiceVisitType.general => 'Service',
+  final t => serviceVisitTypeLabel(t),
+};
+
+/// What is wrong with a due point, if anything. [km] and [date] are the visit's
+/// own, [nextKm] and [nextDate] when the next one is due.
+String? checkDue({
+  required int? km,
+  required DateTime? date,
+  required int? nextKm,
+  required DateTime? nextDate,
+}) {
+  if (date == null) {
+    return nextKm == null && nextDate == null
+        ? null
+        : 'Add the date of the last service too';
+  }
+  if (nextDate != null && !nextDate.isAfter(date)) {
+    return 'The due date must be after the service';
+  }
+  if (nextKm != null && km != null && nextKm <= km) {
+    return 'Enter the odometer reading it is due at, not the gap';
+  }
+  return null;
+}
 
 /// Cost: optional (blank means "unknown"); a positive number.
 String _askPlain(String raw) =>

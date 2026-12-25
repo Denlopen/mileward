@@ -37,7 +37,7 @@ void main() {
 
     test('a claim-pending policy is still due on Home', () {
       final items = dueItems(
-        service: null,
+        visits: const [], odometerKm: 0,
         insurances: [pending],
         roadTaxes: const [],
         now: now,
@@ -59,7 +59,7 @@ void main() {
         vehicles: await db.select(db.vehicles).get(),
         insurances: [pending.copyWith(vehicleId: id)],
         roadTaxes: const [],
-        serviceDue: const {},
+        serviceVisits: const [],
         now: now,
       );
       expect(plan, isNotEmpty);

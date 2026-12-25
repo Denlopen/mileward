@@ -8,7 +8,6 @@ import 'package:mileward/data/database.dart';
 import 'package:mileward/features/fuel/fuel_form_screen.dart';
 import 'package:mileward/features/fuel/fuel_screen.dart';
 import 'package:mileward/features/service/service_form_screen.dart';
-import 'package:mileward/features/service/service_screen.dart';
 import 'package:mileward/widgets/bento.dart';
 import 'package:mileward/widgets/spring_card.dart';
 
@@ -99,14 +98,16 @@ void main() {
   });
 
   home(
-    'Service with visits but no due date opens the history',
+    'Service without a due date opens the visit to set one',
     before: (db, v) => db.insertServiceVisit(_inspection(v)),
     (t, v) async {
-      expect(find.text('Last visit 28 Nov 2026'), findsOneWidget);
+      expect(find.text('No due date'), findsOneWidget);
+      expect(find.text('Set'), findsOneWidget);
       await t.tap(find.widgetWithText(BentoListRow, 'Service'));
       await settle(t);
-      expect(find.byType(ServiceFormScreen), findsNothing);
-      expect(find.byType(ServiceScreen), findsOneWidget);
+      await settle(t);
+      expect(find.text('Edit service visit'), findsOneWidget);
+      expect(find.text('NEXT ONE DUE'), findsOneWidget);
     },
   );
 

@@ -1,18 +1,17 @@
 /// Care score: how well a vehicle is looked after, from its own service
-/// history and service interval only. Pure Dart, easy to test.
+/// history and the due points entered with it only. Pure Dart, easy to test.
 ///
-/// - 70 points: share of gaps between services that stayed within the
-///   vehicle's interval (months and/or km, whichever comes first), with
-///   [kCareGrace] grace.
-/// - 30 points: the next service is not overdue today (same grace).
+/// - 70 points: share of services done by the date and km the one before it
+///   gave (whichever comes first), with [kCareGrace] of that gap as grace.
+/// - 30 points: no service is overdue today (same grace).
 ///
-/// Visits on the same day count as one service. With fewer than
-/// [kCareMinVisits] services, or no interval set, there is no score.
+/// Each kind of service counts on its own (see [serviceGroup]), and visits on
+/// the same day as one. Without a due point there is no score.
 library;
 
 import '../../data/database.dart';
+import '../service/service_due.dart';
 
-const kCareMinVisits = 2;
 const kCareGrace = 0.10;
 const kCarePunctualityPoints = 70;
 const kCareUpToDatePoints = 30;
@@ -21,15 +20,14 @@ sealed class CareScoreResult {
   const CareScoreResult();
 }
 
-/// Not enough history: [visitsNeeded] more services must be logged.
+/// A service has a due point, but its next visit isn't logged yet.
 class CareNotEnoughHistory extends CareScoreResult {
-  const CareNotEnoughHistory(this.visitsNeeded);
-  final int visitsNeeded;
+  const CareNotEnoughHistory();
 }
 
-/// Both service intervals are switched off, so "on time" has no meaning.
-class CareNoInterval extends CareScoreResult {
-  const CareNoInterval();
+/// No visit says when the next one is due, so "on time" has no meaning.
+class CareNoDueDates extends CareScoreResult {
+  const CareNoDueDates();
 }
 
 class CareScore extends CareScoreResult {
@@ -43,11 +41,11 @@ class CareScore extends CareScoreResult {
   /// 0..100.
   final int score;
 
-  /// Gaps between services that were within the interval, of [intervals].
+  /// Services done by the time they were due, of [intervals].
   final int onTime;
   final int intervals;
 
-  /// The next service is overdue today.
+  /// A service is overdue today.
   final bool overdue;
 
   String get label => switch (score) {
@@ -58,59 +56,49 @@ class CareScore extends CareScoreResult {
   };
 }
 
-/// One service day: the date and the highest odometer reading logged.
-typedef _Service = ({DateTime day, int? odometerKm});
-
-List<_Service> _serviceDays(List<ServiceVisit> visits) {
-  final byDay = <DateTime, int?>{};
-  for (final v in visits) {
-    final day = DateTime(v.date.year, v.date.month, v.date.day);
-    final km = v.odometerKm;
-    final prev = byDay[day];
-    byDay[day] = (prev == null || (km != null && km > prev)) ? km : prev;
+/// Whether being at [day] and [km] is past the due point of [from], and its
+/// grace.
+bool _late(ServiceVisit from, DateTime day, int? km) {
+  if (from.nextDueDate case final due?) {
+    final span = due.difference(from.date).inDays;
+    final by = dayOf(due).add(Duration(days: (span * kCareGrace).round()));
+    if (dayOf(day).isAfter(by)) return true;
   }
-  final days = byDay.keys.toList()..sort();
-  return [for (final d in days) (day: d, odometerKm: byDay[d])];
+  final due = from.nextDueKm;
+  if (due != null && km != null) {
+    final span = due - (from.odometerKm ?? due);
+    if (km > due + (span * kCareGrace).round()) return true;
+  }
+  return false;
 }
-
-/// Latest moment a service after [from] still counts as on time.
-DateTime _dueBy(DateTime from, int months) => addMonths(
-  from,
-  months,
-).add(Duration(days: (months * 30 * kCareGrace).round()));
-
-int _kmLimit(int intervalKm) => (intervalKm * (1 + kCareGrace)).round();
 
 CareScoreResult computeCareScore({
   required Vehicle vehicle,
   required List<ServiceVisit> visits,
   required DateTime now,
 }) {
-  final months = vehicle.serviceIntervalMonths;
-  final km = vehicle.serviceIntervalKm;
-  if (months <= 0 && km <= 0) return const CareNoInterval();
-
-  final services = _serviceDays(visits);
-  if (services.length < kCareMinVisits) {
-    return CareNotEnoughHistory(kCareMinVisits - services.length);
-  }
-
-  bool late(_Service from, DateTime toDay, int? toKm) {
-    if (months > 0 && toDay.isAfter(_dueBy(from.day, months))) return true;
-    final fromKm = from.odometerKm;
-    if (km > 0 && fromKm != null && toKm != null) {
-      if (toKm - fromKm > _kmLimit(km)) return true;
-    }
-    return false;
-  }
+  if (!visits.any(hasDue)) return const CareNoDueDates();
 
   var onTime = 0;
-  for (var i = 1; i < services.length; i++) {
-    final s = services[i];
-    if (!late(services[i - 1], s.day, s.odometerKm)) onTime++;
+  var intervals = 0;
+  for (final list in visitsByService(visits).values) {
+    // One per day, newest first; the first of a day is the one that counts.
+    final days = <DateTime, ServiceVisit>{};
+    for (final v in list) {
+      days.putIfAbsent(dayOf(v.date), () => v);
+    }
+    final each = days.values.toList();
+    for (var i = 1; i < each.length; i++) {
+      final from = each[i], next = each[i - 1];
+      if (!hasDue(from)) continue;
+      intervals++;
+      if (!_late(from, next.date, next.odometerKm)) onTime++;
+    }
   }
-  final intervals = services.length - 1;
-  final overdue = late(services.last, now, vehicle.odometerKm);
+  if (intervals == 0) return const CareNotEnoughHistory();
+
+  final odometer = vehicle.odometerKm == 0 ? null : vehicle.odometerKm;
+  final overdue = currentDues(visits).any((v) => _late(v, now, odometer));
 
   final score =
       (kCarePunctualityPoints * onTime / intervals).round() +

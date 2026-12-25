@@ -24,6 +24,7 @@ import 'due_items.dart';
 import '../health/cover_logic.dart';
 import '../../design/dates.dart';
 import 'glance_logic.dart';
+import '../service/service_due.dart';
 import '../health/tyre_glance.dart';
 
 final _dayMonth = DateFormat('EEE d MMM');
@@ -59,8 +60,11 @@ class _Home extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final v = vehicle;
     final now = DateTime.now();
+    final visits =
+        ref.watch(serviceVisitsProvider(v.id)).value ?? const <ServiceVisit>[];
     final items = dueItems(
-      service: ref.watch(serviceDueProvider(v.id)).value,
+      visits: visits,
+      odometerKm: v.odometerKm,
       insurances: ref.watch(insurancesProvider(v.id)).value ?? const [],
       roadTaxes: ref.watch(roadTaxesProvider(v.id)).value ?? const [],
       now: now,
@@ -69,9 +73,6 @@ class _Home extends ConsumerWidget {
     final fuel = ref.watch(fuelLogsProvider(v.id)).value ?? const <FuelLog>[];
     final warranties =
         ref.watch(warrantiesProvider(v.id)).value ?? const <Warranty>[];
-
-    final visits =
-        ref.watch(serviceVisitsProvider(v.id)).value ?? const <ServiceVisit>[];
 
     final warrantyNews = warrantyAlerts(warranties, now);
 
@@ -91,11 +92,7 @@ class _Home extends ConsumerWidget {
             items: items,
             vehicle: v,
             now: now,
-            lastVisit: visits.isEmpty
-                ? null
-                : visits
-                      .map((s) => s.date)
-                      .reduce((a, b) => a.isAfter(b) ? a : b),
+            toSet: visitToSet(visits),
           ),
         ),
         for (final w in warrantyNews) ...[
@@ -211,30 +208,39 @@ void _showCarSheet(BuildContext context, WidgetRef ref, Vehicle active) {
   DueKind.roadTax => ('/road-tax', '/road-tax/new', 'Renew'),
 };
 
+/// Services listed under the lead; the rest are in the history.
+const _kServiceRows = 2;
+
 /// Everything with a due date in one card: the most urgent item leads, the
-/// other two are rows under it.
+/// others are rows under it.
 class _DueCard extends StatelessWidget {
   const _DueCard({
     required this.items,
     required this.vehicle,
     required this.now,
-    required this.lastVisit,
+    required this.toSet,
   });
   final List<DueItem> items;
   final Vehicle vehicle;
   final DateTime now;
-  final DateTime? lastVisit;
+
+  /// The visit to give a due point when no service has one.
+  final ServiceVisit? toSet;
 
   @override
   Widget build(BuildContext context) {
     final lead = items.firstOrNull;
-    final rest = [
-      for (final k in const [
-        DueKind.insurance,
-        DueKind.roadTax,
-        DueKind.service,
-      ])
-        if (k != lead?.kind) k,
+    final services = [
+      for (final it in items)
+        if (it.kind == DueKind.service && it != lead) it,
+    ];
+    final more = services.length - _kServiceRows;
+    final rest = <(DueKind, DueItem?)>[
+      for (final k in const [DueKind.insurance, DueKind.roadTax])
+        if (k != lead?.kind) (k, items.where((it) => it.kind == k).firstOrNull),
+      for (final it in services.take(_kServiceRows)) (DueKind.service, it),
+      if (services.isEmpty && lead?.kind != DueKind.service)
+        (DueKind.service, null),
     ];
     return BentoCard(
       padding: EdgeInsets.zero,
@@ -249,15 +255,23 @@ class _DueCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Column(
               children: [
-                for (final (i, k) in rest.indexed)
+                for (final (i, (k, it)) in rest.indexed)
                   _DueRow(
                     kind: k,
-                    item: items.where((it) => it.kind == k).firstOrNull,
+                    item: it,
                     vehicleId: vehicle.id,
                     now: now,
-                    lastVisit: lastVisit,
+                    toSet: toSet,
                     // A red lead already ends in a hard edge.
                     divider: i > 0 || lead?.urgency != DueUrgency.overdue,
+                  ),
+                if (more > 0)
+                  BentoListRow(
+                    title: more == 1 ? '1 more service' : '$more more services',
+                    muted: true,
+                    divider: true,
+                    onTap: () =>
+                        context.push('/history/log?vehicle=${vehicle.id}'),
                   ),
               ],
             ),
@@ -315,7 +329,8 @@ class _LeadItem extends StatelessWidget {
     }
 
     final String label = switch (item.kind) {
-      DueKind.service => overdue ? 'Service overdue' : 'Service due in',
+      DueKind.service =>
+        overdue ? '${item.name} overdue' : '${item.name} due in',
       DueKind.insurance => overdue ? 'Insurance expired' : 'Insurance ends in',
       DueKind.roadTax => overdue ? 'Road tax expired' : 'Road tax ends in',
     };
@@ -331,7 +346,7 @@ class _LeadItem extends StatelessWidget {
     } else {
       meta = [?item.note, _dayMonth.format(item.date!)].join(' · ');
     }
-    final progress = overdue ? 1.0 : dueProgress(item, vehicle, now);
+    final progress = overdue ? 1.0 : dueProgress(item, now);
 
     return BentoCard.section(
       color: overdue ? colors.danger : Colors.transparent,
@@ -366,7 +381,7 @@ class _LeadItem extends StatelessWidget {
                     label: action,
                     path:
                         '$add?vehicle=${vehicle.id}'
-                        '${item.kind == DueKind.service ? '' : '&renew=1'}',
+                        '${item.kind == DueKind.service ? '&type=${item.visit?.type ?? ''}' : '&renew=1'}',
                     style: FilledButton.styleFrom(
                       backgroundColor: accent.withValues(
                         alpha: overdue ? 0.18 : 0.12,
@@ -523,7 +538,7 @@ class _DueRow extends StatelessWidget {
     required this.item,
     required this.vehicleId,
     required this.now,
-    required this.lastVisit,
+    required this.toSet,
     required this.divider,
   });
   final DueKind kind;
@@ -531,31 +546,33 @@ class _DueRow extends StatelessWidget {
   final int vehicleId;
   final DateTime now;
 
-  /// The latest service visit of any type.
-  final DateTime? lastVisit;
+  /// The visit to give a due point when no service has one.
+  final ServiceVisit? toSet;
   final bool divider;
 
   @override
   Widget build(BuildContext context) {
     final colors = MilewardColors.of(context);
     final (page, add, _) = _dueMeta(kind);
-    final label = switch (kind) {
-      DueKind.service => 'Service',
-      DueKind.insurance => 'Insurance',
-      DueKind.roadTax => 'Road tax',
-    };
     final it = item;
-    final visited = lastVisit;
-    if (it == null && kind == DueKind.service && visited != null) {
-      // Visits, but no regular service to count from: the history still
-      // opens, like any other row with records behind it.
+    final label =
+        it?.name ??
+        switch (kind) {
+          DueKind.service => 'Service',
+          DueKind.insurance => 'Insurance',
+          DueKind.roadTax => 'Road tax',
+        };
+    final visit = toSet;
+    if (it == null && kind == DueKind.service && visit != null) {
+      // Never guessed: the owner says when, on the visit it counts from.
       return BentoListRow(
         title: label,
-        subtitle: 'Last visit ${fmtDate.format(visited)}',
-        value: 'No due date',
+        subtitle: 'No due date',
+        value: 'Set',
         muted: true,
         divider: divider,
-        onTap: () => context.push('$page?vehicle=$vehicleId'),
+        onTap: () =>
+            context.push('/service/${visit.id}/edit?vehicle=$vehicleId'),
       );
     }
     if (it == null) {

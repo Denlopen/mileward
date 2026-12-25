@@ -40,18 +40,3 @@ String? validateYear(String? raw, {DateTime? now}) {
   if (y == null || y < 1900 || y > max) return 'Enter a year from 1900 to $max';
   return null;
 }
-
-/// Service interval in months is optional (blank = default). 0 disables the
-/// months-based reminder; otherwise at least 1 month.
-String? validateIntervalMonths(String? raw) {
-  final t = (raw ?? '').trim();
-  if (t.isEmpty) return null;
-  final months = int.tryParse(t);
-  if (months == null || months < 0) return 'Enter whole months, e.g. 6';
-  if (months > 120) return 'That interval looks too long';
-  return null;
-}
-
-/// Parses an interval field; blank (or unparsable) gives [fallback].
-int parseInterval(String raw, int fallback) =>
-    int.tryParse(raw.trim().replaceAll(',', '')) ?? fallback;

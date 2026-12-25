@@ -298,24 +298,21 @@ class _CareCard extends StatelessWidget {
     );
 
     final List<Widget> content = switch (care) {
-      CareNotEnoughHistory(:final visitsNeeded) => [
+      CareNotEnoughHistory() => [
         Text('Not enough history yet', style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),
         Text(
-          visitsNeeded == 1
-              ? 'Log 1 more service visit to see how well this vehicle '
-                    'is looked after.'
-              : 'Log $visitsNeeded more service visits to see how well '
-                    'this vehicle is looked after.',
+          'Log the next service when it is done to see whether it was on '
+          'time.',
           style: theme.textTheme.bodyMedium,
         ),
       ],
-      CareNoInterval() => [
-        Text('No service interval set', style: theme.textTheme.titleMedium),
+      CareNoDueDates() => [
+        Text('No due dates yet', style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),
         Text(
-          'Set a service interval on the vehicle to see whether it is '
-          'serviced on time.',
+          'Add when the next one is due to a service visit to see whether '
+          'this vehicle is serviced on time.',
           style: theme.textTheme.bodyMedium,
         ),
       ],
@@ -351,13 +348,13 @@ class _CareCard extends StatelessWidget {
             style: theme.textTheme.bodyMedium,
           ),
           Text(
-            overdue ? 'Next service is overdue' : 'Service is up to date',
+            overdue ? 'A service is overdue' : 'Service is up to date',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 8),
           Text(
-            '$kCarePunctualityPoints points for servicing within your '
-            'interval (plus ${(kCareGrace * 100).round()}% grace), '
+            '$kCarePunctualityPoints points for servicing by the due '
+            'date (plus ${(kCareGrace * 100).round()}% grace), '
             '$kCareUpToDatePoints for not being overdue today.',
             style: muted,
           ),

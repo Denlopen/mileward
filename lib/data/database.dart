@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import 'own_intervals.dart';
+
 part 'database.g.dart';
 
 /// Where a vehicle's app tint comes from.
@@ -48,7 +50,9 @@ class Vehicles extends Table {
   /// User-picked tint colour as 0xAARRGGBB (used when tintSource is custom).
   IntColumn get customTintArgb => integer().nullable()();
 
-  // --- Service reminders (schema v5) ---
+  // --- Service reminders (schema v5 to v12) ---
+  // Not used since: each visit says when the next one is due. Kept so older
+  // logbooks and backups still open; see keepOwnIntervals.
 
   /// Service interval (km). Default 10 000. Set 0 to disable km-based
   /// reminder; otherwise at least 1000.
@@ -130,6 +134,11 @@ class ServiceVisits extends Table {
   RealColumn get discount => real().nullable()();
   TextColumn get notes => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// When the next one of this kind is due, as the owner entered it (schema
+  /// v13): an odometer reading, a day, both or neither.
+  IntColumn get nextDueKm => integer().nullable()();
+  DateTimeColumn get nextDueDate => dateTime().nullable()();
 }
 
 /// Warranty types for a vehicle.
@@ -327,7 +336,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'mileward'));
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -373,6 +382,13 @@ class AppDatabase extends _$AppDatabase {
       if (from < 12) {
         // Everything logged so far was kept as a car.
         await m.addColumn(vehicles, vehicles.vehicleType);
+      }
+      if (from < 13) {
+        if (from >= 4) {
+          await m.addColumn(serviceVisits, serviceVisits.nextDueKm);
+          await m.addColumn(serviceVisits, serviceVisits.nextDueDate);
+        }
+        await keepOwnIntervals(this);
       }
     },
     // SQLite ignores ON DELETE CASCADE unless foreign keys are switched on
@@ -742,47 +758,6 @@ class AppDatabase extends _$AppDatabase {
       (select(batteries)..where((b) => b.id.equals(id))).getSingleOrNull();
 
   // --- Reminders and estimates ---
-
-  /// Next service due for [vehicleId], counted from its latest regular
-  /// service ([ServiceVisitType.regular], or a visit with no type); a battery
-  /// or brake job in between doesn't restart it.
-  ///
-  /// `nextDate` is the last visit's date plus the vehicle's
-  /// serviceIntervalMonths (null when that interval is 0).
-  /// `kmRemaining` is serviceIntervalKm minus the km driven since the last
-  /// visit; it can go negative when the service is overdue. It is null when
-  /// the interval is 0, the visit has no odometer reading, or the vehicle's
-  /// odometer is below the visit's reading.
-  /// Returns (null, null) when the vehicle has no regular service yet.
-  Future<(DateTime?, int?)> computeNextServiceDue(int vehicleId) async {
-    final vehicle = await vehicleById(vehicleId);
-    if (vehicle == null) return (null, null);
-    final last =
-        await (select(serviceVisits)
-              ..where(
-                (s) =>
-                    s.vehicleId.equals(vehicleId) &
-                    (s.type.isNull() | s.type.isIn(ServiceVisitType.regular)),
-              )
-              ..orderBy([
-                (s) => OrderingTerm.desc(s.date),
-                (s) => OrderingTerm.desc(s.id),
-              ])
-              ..limit(1))
-            .getSingleOrNull();
-    if (last == null) return (null, null);
-
-    final months = vehicle.serviceIntervalMonths;
-    final nextDate = months > 0 ? addMonths(last.date, months) : null;
-
-    final intervalKm = vehicle.serviceIntervalKm;
-    final lastKm = last.odometerKm;
-    int? kmRemaining;
-    if (intervalKm > 0 && lastKm != null && vehicle.odometerKm >= lastKm) {
-      kmRemaining = intervalKm - (vehicle.odometerKm - lastKm);
-    }
-    return (nextDate, kmRemaining);
-  }
 
   /// Estimate of the km (and money) left until the next fill-up for
   /// [vehicleId], from the user's own fill-up history only.

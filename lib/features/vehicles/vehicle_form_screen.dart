@@ -35,8 +35,6 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
   final _nickname = TextEditingController();
   final _odometer = TextEditingController();
   final _paintName = TextEditingController();
-  final _intervalKm = TextEditingController();
-  final _intervalMonths = TextEditingController();
 
   VehicleKind _kind = VehicleKind.car;
   String _fuel = 'petrol';
@@ -51,7 +49,6 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
   bool get _editing => widget.vehicleId != null;
 
   Units get _units => ref.read(unitsProvider);
-  int get _usualKm => _units.usualInterval(_kind.serviceKm);
 
   @override
   void initState() {
@@ -74,13 +71,6 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
             ? ''
             : '${_units.fromKm(v.odometerKm)}';
         _paintName.text = v.paintName ?? '';
-        // Blank means the default, so only show a value the user changed.
-        _intervalKm.text = v.serviceIntervalKm == _usualKm
-            ? ''
-            : '${_units.fromKm(v.serviceIntervalKm)}';
-        _intervalMonths.text = v.serviceIntervalMonths == _kind.serviceMonths
-            ? ''
-            : v.serviceIntervalMonths.toString();
         _fuel = fuelTypes.containsKey(v.fuelType) ? v.fuelType : 'petrol';
         _paintArgb = v.paintArgb;
       }
@@ -98,8 +88,6 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
       _nickname,
       _odometer,
       _paintName,
-      _intervalKm,
-      _intervalMonths,
     ]) {
       c.dispose();
     }
@@ -128,13 +116,6 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
     final kmChanged = km != null && km != _original?.odometerKm;
     final year = int.tryParse(_year.text.trim());
     final paintName = optionalText(_paintName.text);
-    final intervalKm =
-        _units.readKm(_intervalKm.text, was: _original?.serviceIntervalKm) ??
-        _usualKm;
-    final intervalMonths = parseInterval(
-      _intervalMonths.text,
-      _kind.serviceMonths,
-    );
 
     if (_editing) {
       await db.updateVehicle(
@@ -152,8 +133,6 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
               : const Value.absent(),
           paintName: Value(paintName),
           paintArgb: Value(_paintArgb),
-          serviceIntervalKm: Value(intervalKm),
-          serviceIntervalMonths: Value(intervalMonths),
         ),
       );
     } else {
@@ -170,8 +149,6 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
           odometerUpdatedAt: Value(km != null ? DateTime.now() : null),
           paintName: Value(paintName),
           paintArgb: Value(_paintArgb),
-          serviceIntervalKm: Value(intervalKm),
-          serviceIntervalMonths: Value(intervalMonths),
         ),
       );
       ref.read(selectedVehicleIdProvider.notifier).select(id);
@@ -317,39 +294,6 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 validator: _units.checkOdometer,
-              ),
-            ],
-          ),
-          FormGroup(
-            header: 'Service reminders',
-            children: [
-              TextFormField(
-                controller: _intervalKm,
-                decoration: fieldDeco(
-                  'Service interval (${_units.distanceUnit})',
-                  hint: '${_units.fromKm(_usualKm)}',
-                  suffix: _units.distanceUnit,
-                  helper:
-                      'Leave blank for default ${_units.fromKm(_usualKm)} '
-                      '${_units.distanceUnit}',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textInputAction: TextInputAction.next,
-                validator: _units.checkInterval,
-              ),
-              TextFormField(
-                controller: _intervalMonths,
-                decoration: fieldDeco(
-                  'Service interval (months)',
-                  hint: '${_kind.serviceMonths}',
-                  suffix: 'months',
-                  helper:
-                      'Leave blank for default ${_kind.serviceMonths} months',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: validateIntervalMonths,
               ),
             ],
           ),

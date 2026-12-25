@@ -3,7 +3,7 @@
 /// - Insurance: the latest active policy per vehicle, 30 days before
 ///   expiry and on the expiry day. Older policies are assumed renewed.
 /// - Road tax: the latest record per vehicle, same timing.
-/// - Service: the date-based next service, 7 days before and on the day.
+/// - Service: each one with a due date, 7 days before and on the day.
 ///   (Km-based due points can't be timed: the app doesn't know when the
 ///   odometer will get there.)
 ///
@@ -11,9 +11,10 @@
 /// past are skipped.
 library;
 
-
 import '../../design/dates.dart';
 import '../../data/database.dart';
+import '../service/service_due.dart';
+import '../service/service_form_logic.dart';
 
 const kReminderHour = 9;
 const kExpiryLeadDays = 30;
@@ -34,7 +35,6 @@ class PlannedReminder {
   @override
   String toString() => '$at $title — $body';
 }
-
 
 String vehicleLabel(Vehicle v) =>
     '${v.nickname ?? '${v.make} ${v.model}'} (${v.plate})';
@@ -64,8 +64,7 @@ List<PlannedReminder> planReminders({
   required List<Insurance> insurances,
   required List<RoadTax> roadTaxes,
 
-  /// Date-based next service per vehicle id (null: none).
-  required Map<int, DateTime?> serviceDue,
+  required List<ServiceVisit> serviceVisits,
   required DateTime now,
 }) {
   final out = <PlannedReminder>[];
@@ -112,16 +111,19 @@ List<PlannedReminder> planReminders({
     final r = roadTax[v.id];
     if (r != null) expiry(v, 'Road tax', r.expiryDate, 'the road tax');
 
-    final due = serviceDue[v.id];
-    if (due != null) {
+    final own = serviceVisits.where((s) => s.vehicleId == v.id);
+    for (final visit in currentDues(own)) {
+      final due = visit.nextDueDate;
+      if (due == null) continue;
       final name = vehicleLabel(v);
+      final what = visitTitle(visit);
       add(
         due,
         daysBefore: kServiceLeadDays,
-        'Service due in $kServiceLeadDays days',
-        '$name is due for a service on ${fmtDate.format(due)}.',
+        '$what due in $kServiceLeadDays days',
+        '$name: ${what.toLowerCase()} due on ${fmtDate.format(due)}.',
       );
-      add(due, 'Service due today', '$name is due for a service today.');
+      add(due, '$what due today', '$name: ${what.toLowerCase()} due today.');
     }
   }
 

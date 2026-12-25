@@ -8,6 +8,7 @@ import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../data/vehicle_kind.dart';
 import '../fuel/odometer_check.dart';
+import 'service_due.dart';
 import 'service_form_logic.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/delete_section.dart';
@@ -19,9 +20,17 @@ import '../../widgets/form_group.dart';
 
 /// Add ([logId] null) or edit an existing service visit.
 class ServiceFormScreen extends ConsumerStatefulWidget {
-  const ServiceFormScreen({super.key, required this.vehicleId, this.logId});
+  const ServiceFormScreen({
+    super.key,
+    required this.vehicleId,
+    this.logId,
+    this.type,
+  });
   final int vehicleId;
   final int? logId;
+
+  /// The [ServiceVisitType] a new visit starts on.
+  final String? type;
 
   @override
   ConsumerState<ServiceFormScreen> createState() => _ServiceFormScreenState();
@@ -36,7 +45,12 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
   final _cost = TextEditingController();
   final _discount = TextEditingController();
   final _notes = TextEditingController();
-  String _type = ServiceVisitType.general;
+  final _nextKm = TextEditingController();
+  DateTime? _nextDate;
+  List<ServiceVisit> _visits = const [];
+  late String _type = ServiceVisitType.all.contains(widget.type)
+      ? widget.type!
+      : ServiceVisitType.general;
   VehicleKind _kind = VehicleKind.car;
 
   ServiceVisit? _original;
@@ -57,16 +71,15 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
   }
 
   Future<void> _load() async {
-    final vehicle = await ref
-        .read(databaseProvider)
-        .vehicleById(widget.vehicleId);
+    final db = ref.read(databaseProvider);
+    final (vehicle, visits) = await (
+      db.vehicleById(widget.vehicleId),
+      db.watchServiceVisits(widget.vehicleId).first,
+    ).wait;
     _kind = VehicleKind.of(vehicle?.vehicleType);
+    _visits = visits;
     if (_editing) {
-      final visits = await ref
-          .read(databaseProvider)
-          .watchServiceVisits(widget.vehicleId)
-          .first;
-      _original = visits.firstWhere(
+      _original = _visits.firstWhere(
         (v) => v.id == widget.logId,
         orElse: () => throw StateError('not found'),
       );
@@ -77,6 +90,9 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
       _discount.text = _shown(_original!.discount);
       _type = _original!.type ?? ServiceVisitType.general;
       _notes.text = _original!.notes ?? '';
+      final next = _original!.nextDueKm;
+      _nextKm.text = next == null ? '' : '${_units.fromKm(next)}';
+      _nextDate = _original!.nextDueDate?.toLocal();
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -86,6 +102,8 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     _odometer.dispose();
     _cost.dispose();
     _discount.dispose();
+    _notes.dispose();
+    _nextKm.dispose();
     super.dispose();
   }
 
@@ -99,6 +117,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     final km = _units.readKm(_odometer.text, was: _original?.odometerKm);
     final cost = _money.parse(_cost.text);
     final discount = _money.parse(_discount.text);
+    final nextKm = _units.readKm(_nextKm.text, was: _original?.nextDueKm);
     setState(() => _saving = true);
 
     final same = _original?.odometerKm == km && _original?.date == date;
@@ -129,6 +148,8 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
           discount: Value(discount),
           notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
           createdAt: Value(_original!.createdAt),
+          nextDueKm: Value(nextKm),
+          nextDueDate: Value(_nextDate),
         ),
       );
     } else {
@@ -141,6 +162,8 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
           cost: Value(cost),
           discount: Value(discount),
           notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
+          nextDueKm: Value(nextKm),
+          nextDueDate: Value(_nextDate),
         ),
       );
     }
@@ -197,7 +220,6 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
           ),
           FormGroup(
             header: 'Type',
-            footer: 'Oil change and General restart the service countdown.',
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -215,6 +237,38 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
                   ],
                 ),
               ),
+            ],
+          ),
+          FormGroup(
+            header: 'Next one due',
+            footer:
+                'Copy it from the workshop sticker. Home counts down to '
+                'whichever comes first.',
+            children: [
+              TextFormField(
+                controller: _nextKm,
+                decoration: fieldDeco(
+                  'Odometer when due (optional)',
+                  suffix: _units.distanceUnit,
+                ),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.next,
+                validator: _checkNext,
+              ),
+              DateField(
+                label: 'Due date',
+                value: _nextDate,
+                firstDate: DateTime(2000),
+                lastDate: DateTime(DateTime.now().year + 15),
+                onChanged: (d) => setState(() => _nextDate = d),
+                onCleared: () => setState(() => _nextDate = null),
+              ),
+              if (lastGap(_type, _visits, except: widget.logId) case final gap?)
+                ListenableBuilder(
+                  listenable: Listenable.merge([_odometer, _nextKm]),
+                  builder: (context, _) => _sameAsLast(gap),
+                ),
             ],
           ),
           FormGroup(
@@ -299,6 +353,48 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
               onDelete: _delete,
             ),
         ],
+      ),
+    );
+  }
+
+  /// Also speaks for the due date, which has no line of its own.
+  String? _checkNext(String? raw) =>
+      _units.checkOdometer(raw) ??
+      checkDue(
+        km: _units.readKm(_odometer.text),
+        date: _date,
+        nextKm: _units.readKm(raw),
+        nextDate: _nextDate,
+      );
+
+  /// Offers the gap set last time, while nothing is filled in. The distance
+  /// needs this visit's reading to count from.
+  Widget _sameAsLast(DueGap gap) {
+    final at = _units.readKm(_odometer.text);
+    final km = at == null ? null : gap.km;
+    final months = gap.months, days = gap.days;
+    final dated = months != null || days != null;
+    if (_nextKm.text.isNotEmpty ||
+        _nextDate != null ||
+        (km == null && !dated)) {
+      return const SizedBox.shrink();
+    }
+    final parts = [
+      if (km != null) _units.distance(km),
+      if (months != null) months == 1 ? '1 month' : '$months months',
+      if (days != null) days == 1 ? '1 day' : '$days days',
+    ];
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ActionChip(
+        label: Text('Same as last time: ${parts.join(' or ')}'),
+        onPressed: () => setState(() {
+          if (km != null) _nextKm.text = '${_units.fromKm(at! + km)}';
+          if (months != null) _nextDate = addMonths(_date, months);
+          if (days != null) {
+            _nextDate = DateTime(_date.year, _date.month, _date.day + days);
+          }
+        }),
       ),
     );
   }

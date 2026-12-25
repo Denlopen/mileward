@@ -480,7 +480,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
   /// reminder; otherwise at least 1.
   final int serviceIntervalMonths;
 
-  /// The name of a `VehicleKind` (schema v12).
+  /// The name of a `VehicleKind` (schema v12). Chosen once, when it is added.
   final String vehicleType;
   const Vehicle({
     required this.id,
@@ -1693,6 +1693,28 @@ class $ServiceVisitsTable extends ServiceVisits
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _nextDueKmMeta = const VerificationMeta(
+    'nextDueKm',
+  );
+  @override
+  late final GeneratedColumn<int> nextDueKm = GeneratedColumn<int>(
+    'next_due_km',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nextDueDateMeta = const VerificationMeta(
+    'nextDueDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextDueDate = GeneratedColumn<DateTime>(
+    'next_due_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1704,6 +1726,8 @@ class $ServiceVisitsTable extends ServiceVisits
     discount,
     notes,
     createdAt,
+    nextDueKm,
+    nextDueDate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1772,6 +1796,21 @@ class $ServiceVisitsTable extends ServiceVisits
         createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     }
+    if (data.containsKey('next_due_km')) {
+      context.handle(
+        _nextDueKmMeta,
+        nextDueKm.isAcceptableOrUnknown(data['next_due_km']!, _nextDueKmMeta),
+      );
+    }
+    if (data.containsKey('next_due_date')) {
+      context.handle(
+        _nextDueDateMeta,
+        nextDueDate.isAcceptableOrUnknown(
+          data['next_due_date']!,
+          _nextDueDateMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1817,6 +1856,14 @@ class $ServiceVisitsTable extends ServiceVisits
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      nextDueKm: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}next_due_km'],
+      ),
+      nextDueDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_due_date'],
+      ),
     );
   }
 
@@ -1842,6 +1889,11 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
   final double? discount;
   final String? notes;
   final DateTime createdAt;
+
+  /// When the next one of this kind is due, as the owner entered it (schema
+  /// v13): an odometer reading, a day, both or neither.
+  final int? nextDueKm;
+  final DateTime? nextDueDate;
   const ServiceVisit({
     required this.id,
     required this.vehicleId,
@@ -1852,6 +1904,8 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
     this.discount,
     this.notes,
     required this.createdAt,
+    this.nextDueKm,
+    this.nextDueDate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1875,6 +1929,12 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
       map['notes'] = Variable<String>(notes);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || nextDueKm != null) {
+      map['next_due_km'] = Variable<int>(nextDueKm);
+    }
+    if (!nullToAbsent || nextDueDate != null) {
+      map['next_due_date'] = Variable<DateTime>(nextDueDate);
+    }
     return map;
   }
 
@@ -1895,6 +1955,12 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
           ? const Value.absent()
           : Value(notes),
       createdAt: Value(createdAt),
+      nextDueKm: nextDueKm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextDueKm),
+      nextDueDate: nextDueDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextDueDate),
     );
   }
 
@@ -1913,6 +1979,8 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
       discount: serializer.fromJson<double?>(json['discount']),
       notes: serializer.fromJson<String?>(json['notes']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      nextDueKm: serializer.fromJson<int?>(json['nextDueKm']),
+      nextDueDate: serializer.fromJson<DateTime?>(json['nextDueDate']),
     );
   }
   @override
@@ -1928,6 +1996,8 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
       'discount': serializer.toJson<double?>(discount),
       'notes': serializer.toJson<String?>(notes),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'nextDueKm': serializer.toJson<int?>(nextDueKm),
+      'nextDueDate': serializer.toJson<DateTime?>(nextDueDate),
     };
   }
 
@@ -1941,6 +2011,8 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
     Value<double?> discount = const Value.absent(),
     Value<String?> notes = const Value.absent(),
     DateTime? createdAt,
+    Value<int?> nextDueKm = const Value.absent(),
+    Value<DateTime?> nextDueDate = const Value.absent(),
   }) => ServiceVisit(
     id: id ?? this.id,
     vehicleId: vehicleId ?? this.vehicleId,
@@ -1951,6 +2023,8 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
     discount: discount.present ? discount.value : this.discount,
     notes: notes.present ? notes.value : this.notes,
     createdAt: createdAt ?? this.createdAt,
+    nextDueKm: nextDueKm.present ? nextDueKm.value : this.nextDueKm,
+    nextDueDate: nextDueDate.present ? nextDueDate.value : this.nextDueDate,
   );
   ServiceVisit copyWithCompanion(ServiceVisitsCompanion data) {
     return ServiceVisit(
@@ -1965,6 +2039,10 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
       discount: data.discount.present ? data.discount.value : this.discount,
       notes: data.notes.present ? data.notes.value : this.notes,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      nextDueKm: data.nextDueKm.present ? data.nextDueKm.value : this.nextDueKm,
+      nextDueDate: data.nextDueDate.present
+          ? data.nextDueDate.value
+          : this.nextDueDate,
     );
   }
 
@@ -1979,7 +2057,9 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
           ..write('cost: $cost, ')
           ..write('discount: $discount, ')
           ..write('notes: $notes, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('nextDueKm: $nextDueKm, ')
+          ..write('nextDueDate: $nextDueDate')
           ..write(')'))
         .toString();
   }
@@ -1995,6 +2075,8 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
     discount,
     notes,
     createdAt,
+    nextDueKm,
+    nextDueDate,
   );
   @override
   bool operator ==(Object other) =>
@@ -2008,7 +2090,9 @@ class ServiceVisit extends DataClass implements Insertable<ServiceVisit> {
           other.cost == this.cost &&
           other.discount == this.discount &&
           other.notes == this.notes &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.nextDueKm == this.nextDueKm &&
+          other.nextDueDate == this.nextDueDate);
 }
 
 class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
@@ -2021,6 +2105,8 @@ class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
   final Value<double?> discount;
   final Value<String?> notes;
   final Value<DateTime> createdAt;
+  final Value<int?> nextDueKm;
+  final Value<DateTime?> nextDueDate;
   const ServiceVisitsCompanion({
     this.id = const Value.absent(),
     this.vehicleId = const Value.absent(),
@@ -2031,6 +2117,8 @@ class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
     this.discount = const Value.absent(),
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.nextDueKm = const Value.absent(),
+    this.nextDueDate = const Value.absent(),
   });
   ServiceVisitsCompanion.insert({
     this.id = const Value.absent(),
@@ -2042,6 +2130,8 @@ class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
     this.discount = const Value.absent(),
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.nextDueKm = const Value.absent(),
+    this.nextDueDate = const Value.absent(),
   }) : vehicleId = Value(vehicleId),
        date = Value(date);
   static Insertable<ServiceVisit> custom({
@@ -2054,6 +2144,8 @@ class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
     Expression<double>? discount,
     Expression<String>? notes,
     Expression<DateTime>? createdAt,
+    Expression<int>? nextDueKm,
+    Expression<DateTime>? nextDueDate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2065,6 +2157,8 @@ class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
       if (discount != null) 'discount': discount,
       if (notes != null) 'notes': notes,
       if (createdAt != null) 'created_at': createdAt,
+      if (nextDueKm != null) 'next_due_km': nextDueKm,
+      if (nextDueDate != null) 'next_due_date': nextDueDate,
     });
   }
 
@@ -2078,6 +2172,8 @@ class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
     Value<double?>? discount,
     Value<String?>? notes,
     Value<DateTime>? createdAt,
+    Value<int?>? nextDueKm,
+    Value<DateTime?>? nextDueDate,
   }) {
     return ServiceVisitsCompanion(
       id: id ?? this.id,
@@ -2089,6 +2185,8 @@ class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
       discount: discount ?? this.discount,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
+      nextDueKm: nextDueKm ?? this.nextDueKm,
+      nextDueDate: nextDueDate ?? this.nextDueDate,
     );
   }
 
@@ -2122,6 +2220,12 @@ class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (nextDueKm.present) {
+      map['next_due_km'] = Variable<int>(nextDueKm.value);
+    }
+    if (nextDueDate.present) {
+      map['next_due_date'] = Variable<DateTime>(nextDueDate.value);
+    }
     return map;
   }
 
@@ -2136,7 +2240,9 @@ class ServiceVisitsCompanion extends UpdateCompanion<ServiceVisit> {
           ..write('cost: $cost, ')
           ..write('discount: $discount, ')
           ..write('notes: $notes, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('nextDueKm: $nextDueKm, ')
+          ..write('nextDueDate: $nextDueDate')
           ..write(')'))
         .toString();
   }
@@ -6786,6 +6892,8 @@ typedef $$ServiceVisitsTableCreateCompanionBuilder =
       Value<double?> discount,
       Value<String?> notes,
       Value<DateTime> createdAt,
+      Value<int?> nextDueKm,
+      Value<DateTime?> nextDueDate,
     });
 typedef $$ServiceVisitsTableUpdateCompanionBuilder =
     ServiceVisitsCompanion Function({
@@ -6798,6 +6906,8 @@ typedef $$ServiceVisitsTableUpdateCompanionBuilder =
       Value<double?> discount,
       Value<String?> notes,
       Value<DateTime> createdAt,
+      Value<int?> nextDueKm,
+      Value<DateTime?> nextDueDate,
     });
 
 final class $$ServiceVisitsTableReferences
@@ -6875,6 +6985,16 @@ class $$ServiceVisitsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get nextDueKm => $composableBuilder(
+    column: $table.nextDueKm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextDueDate => $composableBuilder(
+    column: $table.nextDueDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$VehiclesTableFilterComposer get vehicleId {
     final $$VehiclesTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -6948,6 +7068,16 @@ class $$ServiceVisitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get nextDueKm => $composableBuilder(
+    column: $table.nextDueKm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextDueDate => $composableBuilder(
+    column: $table.nextDueDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$VehiclesTableOrderingComposer get vehicleId {
     final $$VehiclesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -7006,6 +7136,14 @@ class $$ServiceVisitsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get nextDueKm =>
+      $composableBuilder(column: $table.nextDueKm, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get nextDueDate => $composableBuilder(
+    column: $table.nextDueDate,
+    builder: (column) => column,
+  );
 
   $$VehiclesTableAnnotationComposer get vehicleId {
     final $$VehiclesTableAnnotationComposer composer = $composerBuilder(
@@ -7068,6 +7206,8 @@ class $$ServiceVisitsTableTableManager
                 Value<double?> discount = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<int?> nextDueKm = const Value.absent(),
+                Value<DateTime?> nextDueDate = const Value.absent(),
               }) => ServiceVisitsCompanion(
                 id: id,
                 vehicleId: vehicleId,
@@ -7078,6 +7218,8 @@ class $$ServiceVisitsTableTableManager
                 discount: discount,
                 notes: notes,
                 createdAt: createdAt,
+                nextDueKm: nextDueKm,
+                nextDueDate: nextDueDate,
               ),
           createCompanionCallback:
               ({
@@ -7090,6 +7232,8 @@ class $$ServiceVisitsTableTableManager
                 Value<double?> discount = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<int?> nextDueKm = const Value.absent(),
+                Value<DateTime?> nextDueDate = const Value.absent(),
               }) => ServiceVisitsCompanion.insert(
                 id: id,
                 vehicleId: vehicleId,
@@ -7100,6 +7244,8 @@ class $$ServiceVisitsTableTableManager
                 discount: discount,
                 notes: notes,
                 createdAt: createdAt,
+                nextDueKm: nextDueKm,
+                nextDueDate: nextDueDate,
               ),
           withReferenceMapper: (p0) => p0
               .map(

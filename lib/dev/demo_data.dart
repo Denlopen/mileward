@@ -115,6 +115,8 @@ Future<void> seedDemoData(AppDatabase db) async {
       type: const Value('oilChange'),
       cost: const Value(85.00),
       notes: const Value('Oil and filter'),
+      nextDueKm: const Value(52600),
+      nextDueDate: Value(DateTime(2027, 4, 15)),
     ),
   );
   await db.insertServiceVisit(

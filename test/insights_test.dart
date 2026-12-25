@@ -34,6 +34,7 @@ Future<int> seedCosts(AppDatabase db) async {
   await db.insertServiceVisit(ServiceVisitsCompanion.insert(
     vehicleId: v,
     date: DateTime(2026, 3, 1),
+    nextDueDate: Value(DateTime(2026, 9, 1)),
     type: const Value(ServiceVisitType.oilChange),
     cost: const Value(200),
     discount: const Value(20),
@@ -169,7 +170,18 @@ void main() {
     testWidgets('shows totals and switches to a single year', (tester) async {
       useTallView(tester);
       final db = AppDatabase(NativeDatabase.memory());
-      await tester.runAsync(() => seedCosts(db));
+      await tester.runAsync(() async {
+        await seedCosts(db);
+        await db.insertServiceVisit(
+          ServiceVisitsCompanion.insert(
+            vehicleId: 1,
+            date: DateTime(2025, 9, 1),
+            type: const Value(ServiceVisitType.oilChange),
+            cost: const Value(0),
+            nextDueDate: Value(DateTime(2026, 3, 1)),
+          ),
+        );
+      });
       await pumpApp(tester, db);
       await openInsights(tester);
 
@@ -185,13 +197,13 @@ void main() {
       );
       expect(find.text('SPEND BY YEAR'), findsOneWidget);
 
-      // Care score: 2 of 2 gaps on time, but the last service (1 Apr 2026,
-      // 6-month interval) is overdue by now.
+      // Care score: the oil was changed again in time, but that one was due
+      // on 1 Sep 2026.
       expect(find.text('Care score · today'), findsOneWidget);
       expect(find.byKey(const Key('care-score')), findsOneWidget);
       expect(find.text('70'), findsOneWidget);
-      expect(find.text('2 of 2 services on time'), findsOneWidget);
-      expect(find.text('Next service is overdue'), findsOneWidget);
+      expect(find.text('1 of 1 services on time'), findsOneWidget);
+      expect(find.text('A service is overdue'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(ChoiceChip, '2026'));
       await settle(tester);
@@ -244,11 +256,11 @@ void main() {
       await pumpApp(tester, db);
       await openInsights(tester);
 
-      expect(find.text('Not enough history yet'), findsOneWidget);
+      expect(find.text('No due dates yet'), findsOneWidget);
       expect(
         find.text(
-          'Log 1 more service visit to see how well this vehicle is '
-          'looked after.',
+          'Add when the next one is due to a service visit to see whether '
+          'this vehicle is serviced on time.',
         ),
         findsOneWidget,
       );

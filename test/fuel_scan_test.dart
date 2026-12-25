@@ -107,6 +107,7 @@ void main() {
     await settle(tester);
 
     await openHealthAdd(tester, 'Service or repair');
+    await settle(tester);
     expect(dateShown(tester, 'Date'), today);
 
     await unmount(tester, db);

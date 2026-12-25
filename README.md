@@ -19,7 +19,7 @@ No account, no cloud, no tracking.
 
 - **Vehicles:** cars, motorcycles, vans and pickups, each with its own colour theme
 - **Fuel:** fill-ups, cost per km or mile, and efficiency
-- **Service history:** visits, costs, discounts and when the next service is due
+- **Service history:** visits, costs, discounts and when each service is next due, as you set it
 - **Health:** tyres by wheel position, battery, warranties, insurance and road tax
 - **Reminders:** notifications before a service or renewal is due
 - **Insights:** spending by category, cost of ownership and a care score
