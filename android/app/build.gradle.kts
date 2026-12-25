@@ -75,5 +75,7 @@ flutter {
 }
 
 dependencies {
+    // Receipt scanning, on the phone and open source.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

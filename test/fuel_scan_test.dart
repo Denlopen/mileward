@@ -20,7 +20,10 @@ class FakeScanner implements ReceiptScanner {
   bool? usedCamera;
 
   @override
-  Future<String?> scan({required bool camera}) async {
+  Future<String?> scan({
+    required bool camera,
+    required bool Function(String text) enough,
+  }) async {
     usedCamera = camera;
     return text;
   }

@@ -389,7 +389,12 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     setState(() => _scanning = true);
     String? text;
     try {
-      text = await ref.read(receiptScannerProvider).scan(camera: camera);
+      text = await ref
+          .read(receiptScannerProvider)
+          .scan(
+            camera: camera,
+            enough: (text) => parseFuelReceipt(text, money: _money).hasAmounts,
+          );
     } catch (e) {
       _snack('Could not read the photo: $e');
     } finally {

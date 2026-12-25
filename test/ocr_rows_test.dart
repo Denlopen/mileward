@@ -8,7 +8,7 @@ OcrLine line(String text, double left, double top, [double height = 30]) =>
 
 void main() {
   test('label and value columns are joined back into rows', () {
-    // How ML Kit returns a two-column receipt: a block of labels, then a
+    // How a two-column receipt can come back: a block of labels, then a
     // block of values, each line with its own box.
     final text = joinRows([
       line('PETRONAS', 60, 40),

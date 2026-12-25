@@ -38,8 +38,8 @@ Distances are in kilometres and the app is in English only for now.
 - Android's automatic backup to your Google account is turned off. The only
   backups are the files you export yourself, so export one before you change
   phones or uninstall the app.
-- Receipts are read on the phone. This uses Google's ML Kit, which works
-  offline but isn't open source.
+- Receipts are read on the phone by [Tesseract](https://github.com/tesseract-ocr/tesseract),
+  which is open source and works offline.
 
 ## Status
 

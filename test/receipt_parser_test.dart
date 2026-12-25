@@ -107,6 +107,20 @@ TOTAL 50.00
     expect(r.total, 50.00);
   });
 
+  test('numbers that contradict each other are left blank', () {
+    // Printed 17.16 L at 3.18; two digits misread, so any answer is a guess.
+    final r = parseFuelReceipt('QTY LTR 17.46\nHARGA 2.18\nJUMLAH RM 54.57');
+    expect(r.liters, isNull);
+    expect(r.pricePerLiter, isNull);
+    expect(r.total, 54.57);
+  });
+
+  test('an L read as a pound sign is still litres', () {
+    final r = parseFuelReceipt('3.200 £ @ 2.15\nAMOUNT RM6.88');
+    expect(r.liters, 3.2);
+    expect(r.pricePerLiter, 2.15);
+  });
+
   test('common OCR letter-for-digit slips are read as digits', () {
     final r = parseFuelReceipt('''
 VOLUME 2O.OO L

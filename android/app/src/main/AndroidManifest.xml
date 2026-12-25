@@ -1,8 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Mileward never goes online. ML Kit's libraries ask for network
-         access to send Google usage logs; the bundled text model works
-         offline, so strip the permissions and Android blocks any traffic. -->
+    <!-- Mileward never goes online. Strip these in case a library ever asks
+         for them, so Android blocks any traffic. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
     <!-- Reminders: reschedule after a reboot. (POST_NOTIFICATIONS comes

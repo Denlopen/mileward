@@ -5,7 +5,7 @@
 /// labelled values (litres, price per litre, total, date) rather than fixed
 /// positions, then cross-checks them: litres x price must match the total.
 /// When one of the three is missing it is worked out from the other two.
-/// Anything implausible is dropped rather than guessed.
+/// Anything implausible or contradictory is dropped rather than guessed.
 library;
 
 import '../../design/currency.dart';
@@ -31,6 +31,10 @@ class FuelReceipt {
       total == null &&
       date == null &&
       station == null;
+
+  /// Everything needed to work out the cost was found.
+  bool get hasAmounts =>
+      liters != null && pricePerLiter != null && total != null;
 
   @override
   String toString() =>
@@ -102,6 +106,9 @@ String _fixDigits(String line) {
   }
 }
 
+/// "3.200 L @ 2.15" can be read as "3.200 £ @ 2.15".
+final _poundForL = RegExp(r'(?<=\d\s*)£\s*@');
+
 final _litersWord = RegExp(r'\b(LITRES?|LITERS?|LTRS?|VOL(UME)?|QTY)\b');
 final _litersSuffix = RegExp(
   r'(\d+\.\d{1,3})\s*(L|LTR|LTRS|LITRES?|LITERS?)\b',
@@ -124,7 +131,9 @@ FuelReceipt parseFuelReceipt(
   final lines = [
     for (final l in text.split(RegExp(r'\r?\n')))
       // Before upper-casing too, so a lowercase l still reads as 1.
-      if (l.trim().isNotEmpty) _fixDigits(_fixDigits(l.trim()).toUpperCase()),
+      if (l.trim().isNotEmpty)
+        _fixDigits(_fixDigits(l.trim()).toUpperCase())
+            .replaceAllMapped(_poundForL, (m) => 'L @'),
   ];
 
   double? liters;
@@ -194,12 +203,17 @@ FuelReceipt parseFuelReceipt(
     total = round(liters * price, money.decimals);
   }
 
-  // All three present but disagreeing (usually one OCR slip in the litres,
-  // which has the most digits): trust what was paid and the pump price,
-  // and recompute the litres from them.
+  // All three present but disagreeing. If changing one digit of the litres
+  // settles it, that digit was misread. Otherwise there is no telling which
+  // number is wrong, so leave litres and price for the user to type.
   if (liters != null && price != null && total != null && !agrees(total)) {
     final fromTotal = round(total / price, 2);
-    liters = _inRange(fromTotal, _litersRange) ? fromTotal : null;
+    if (_inRange(fromTotal, _litersRange) &&
+        _oneDigitApart(liters, fromTotal)) {
+      liters = fromTotal;
+    } else {
+      liters = price = null;
+    }
   }
 
   return FuelReceipt(
@@ -209,6 +223,16 @@ FuelReceipt parseFuelReceipt(
     date: _date(lines, today),
     station: _station(lines),
   );
+}
+
+bool _oneDigitApart(double a, double b) {
+  final x = a.toStringAsFixed(2), y = b.toStringAsFixed(2);
+  if (x.length != y.length) return false;
+  var apart = 0;
+  for (var i = 0; i < x.length; i++) {
+    if (x[i] != y[i]) apart++;
+  }
+  return apart <= 1;
 }
 
 String? _station(List<String> lines) {
