@@ -17,6 +17,7 @@ import '../more/currency.dart';
 import '../more/units.dart';
 import '../../design/units.dart';
 import '../../widgets/form_group.dart';
+import '../../design/dates.dart';
 
 /// Add ([logId] null) or edit an existing service visit.
 class ServiceFormScreen extends ConsumerStatefulWidget {
@@ -25,12 +26,16 @@ class ServiceFormScreen extends ConsumerStatefulWidget {
     required this.vehicleId,
     this.logId,
     this.type,
+    this.dueOnly = false,
   });
   final int vehicleId;
   final int? logId;
 
   /// The [ServiceVisitType] a new visit starts on.
   final String? type;
+
+  /// Shows only when the next one is due, for the visit [logId].
+  final bool dueOnly;
 
   @override
   ConsumerState<ServiceFormScreen> createState() => _ServiceFormScreenState();
@@ -52,6 +57,8 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
       ? widget.type!
       : ServiceVisitType.general;
   VehicleKind _kind = VehicleKind.car;
+
+  int _carKm = 0;
 
   ServiceVisit? _original;
   bool _loading = true;
@@ -77,6 +84,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
       db.watchServiceVisits(widget.vehicleId).first,
     ).wait;
     _kind = VehicleKind.of(vehicle?.vehicleType);
+    _carKm = vehicle?.odometerKm ?? 0;
     _visits = visits;
     if (_editing) {
       _original = _visits.firstWhere(
@@ -120,7 +128,10 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     final nextKm = _units.readKm(_nextKm.text, was: _original?.nextDueKm);
     setState(() => _saving = true);
 
-    final same = _original?.odometerKm == km && _original?.date == date;
+    // By the day: an older record can carry a time too.
+    final same =
+        _original?.odometerKm == km &&
+        DateUtils.isSameDay(_original?.date.toLocal(), date);
     if (!same &&
         !await readingIsFine(
           context,
@@ -187,6 +198,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
       noun: 'visit',
     );
     if (gate != null) return gate;
+    if (widget.dueOnly) return _dueForm(_original!);
 
     return GlassScaffold(
       title: _editing ? 'Edit service visit' : 'Add service visit',
@@ -239,38 +251,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
               ),
             ],
           ),
-          FormGroup(
-            header: 'Next one due',
-            footer:
-                'Copy it from the workshop sticker. Home counts down to '
-                'whichever comes first.',
-            children: [
-              TextFormField(
-                controller: _nextKm,
-                decoration: fieldDeco(
-                  'Odometer when due (optional)',
-                  suffix: _units.distanceUnit,
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textInputAction: TextInputAction.next,
-                validator: _checkNext,
-              ),
-              DateField(
-                label: 'Due date',
-                value: _nextDate,
-                firstDate: DateTime(2000),
-                lastDate: DateTime(DateTime.now().year + 15),
-                onChanged: (d) => setState(() => _nextDate = d),
-                onCleared: () => setState(() => _nextDate = null),
-              ),
-              if (lastGap(_type, _visits, except: widget.logId) case final gap?)
-                ListenableBuilder(
-                  listenable: Listenable.merge([_odometer, _nextKm]),
-                  builder: (context, _) => _sameAsLast(gap),
-                ),
-            ],
-          ),
+          _dueGroup(),
           FormGroup(
             header: 'Cost and discount',
             children: [
@@ -357,6 +338,57 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     );
   }
 
+  /// Only the due point, headed by the service it is for.
+  Widget _dueForm(ServiceVisit visit) {
+    final km = visit.odometerKm;
+    final at = km == null ? '' : ' at ${_units.distance(km)}';
+    return GlassScaffold(
+      title: 'Next ${visitTitle(visit).toLowerCase()}',
+      body: FormBody(
+        formKey: _formKey,
+        autovalidateMode: _autovalidate,
+        children: [
+          _dueGroup(lead: 'Last done ${fmtDate.format(_date)}$at. '),
+          const SizedBox(height: 28),
+          SaveButton(label: 'Save due date', saving: _saving, onPressed: _save),
+        ],
+      ),
+    );
+  }
+
+  Widget _dueGroup({String lead = ''}) => FormGroup(
+    header: 'Next one due',
+    footer:
+        '${lead}Copy it from the workshop sticker. Home counts down '
+        'to whichever comes first.',
+    children: [
+      TextFormField(
+        controller: _nextKm,
+        decoration: fieldDeco(
+          'Odometer when due (optional)',
+          suffix: _units.distanceUnit,
+        ),
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        textInputAction: TextInputAction.next,
+        validator: _checkNext,
+      ),
+      DateField(
+        label: 'Due date',
+        value: _nextDate,
+        firstDate: DateTime(2000),
+        lastDate: DateTime(DateTime.now().year + 15),
+        onChanged: (d) => setState(() => _nextDate = d),
+        onCleared: () => setState(() => _nextDate = null),
+      ),
+      if (lastGap(_type, _visits, except: widget.logId) case final gap?)
+        ListenableBuilder(
+          listenable: Listenable.merge([_odometer, _nextKm]),
+          builder: (context, _) => _sameAsLast(gap),
+        ),
+    ],
+  );
+
   /// Also speaks for the due date, which has no line of its own.
   String? _checkNext(String? raw) =>
       _units.checkOdometer(raw) ??
@@ -365,7 +397,17 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
         date: _date,
         nextKm: _units.readKm(raw),
         nextDate: _nextDate,
-      );
+      ) ??
+      (widget.dueOnly ? _checkCounts(_units.readKm(raw)) : null);
+
+  /// Here to set a due point, so it must be one Home can count down to.
+  String? _checkCounts(int? nextKm) {
+    if (_nextDate != null) return null;
+    if (nextKm == null) return 'Enter a reading or pick a date';
+    return _carKm == 0
+        ? 'Pick a date too: this ${_kind.noun} has no odometer reading yet'
+        : null;
+  }
 
   /// Offers the gap set last time, while nothing is filled in. The distance
   /// needs this visit's reading to count from.

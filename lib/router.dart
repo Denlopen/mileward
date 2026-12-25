@@ -161,6 +161,17 @@ GoRouter buildRouter() => GoRouter(
       ),
     ),
     GoRoute(
+      path: '/service/:id/due',
+      pageBuilder: (context, state) => _spring(
+        state,
+        ServiceFormScreen(
+          vehicleId: _vehicle(state),
+          logId: _id(state),
+          dueOnly: true,
+        ),
+      ),
+    ),
+    GoRoute(
       path: '/service/:id/edit',
       pageBuilder: (context, state) => _spring(
         state,

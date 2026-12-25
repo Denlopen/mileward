@@ -24,7 +24,7 @@ import 'due_items.dart';
 import '../health/cover_logic.dart';
 import '../../design/dates.dart';
 import 'glance_logic.dart';
-import '../service/service_due.dart';
+import '../service/set_due_sheet.dart';
 import '../health/tyre_glance.dart';
 
 final _dayMonth = DateFormat('EEE d MMM');
@@ -88,12 +88,7 @@ class _Home extends ConsumerWidget {
         const SizedBox(height: 12),
         TourSpot(
           TourStop.due,
-          child: _DueCard(
-            items: items,
-            vehicle: v,
-            now: now,
-            toSet: visitToSet(visits),
-          ),
+          child: _DueCard(items: items, vehicle: v, now: now, visits: visits),
         ),
         for (final w in warrantyNews) ...[
           const SizedBox(height: 12),
@@ -218,14 +213,14 @@ class _DueCard extends StatelessWidget {
     required this.items,
     required this.vehicle,
     required this.now,
-    required this.toSet,
+    required this.visits,
   });
   final List<DueItem> items;
   final Vehicle vehicle;
   final DateTime now;
 
-  /// The visit to give a due point when no service has one.
-  final ServiceVisit? toSet;
+  /// To pick from when no service has a due point.
+  final List<ServiceVisit> visits;
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +256,7 @@ class _DueCard extends StatelessWidget {
                     item: it,
                     vehicleId: vehicle.id,
                     now: now,
-                    toSet: toSet,
+                    visits: visits,
                     // A red lead already ends in a hard edge.
                     divider: i > 0 || lead?.urgency != DueUrgency.overdue,
                   ),
@@ -538,7 +533,7 @@ class _DueRow extends StatelessWidget {
     required this.item,
     required this.vehicleId,
     required this.now,
-    required this.toSet,
+    required this.visits,
     required this.divider,
   });
   final DueKind kind;
@@ -546,8 +541,8 @@ class _DueRow extends StatelessWidget {
   final int vehicleId;
   final DateTime now;
 
-  /// The visit to give a due point when no service has one.
-  final ServiceVisit? toSet;
+  /// To pick from when no service has a due point.
+  final List<ServiceVisit> visits;
   final bool divider;
 
   @override
@@ -562,9 +557,8 @@ class _DueRow extends StatelessWidget {
           DueKind.insurance => 'Insurance',
           DueKind.roadTax => 'Road tax',
         };
-    final visit = toSet;
-    if (it == null && kind == DueKind.service && visit != null) {
-      // Never guessed: the owner says when, on the visit it counts from.
+    if (it == null && kind == DueKind.service && visits.isNotEmpty) {
+      // Never guessed: the owner says which service, and when.
       return BentoListRow(
         title: label,
         subtitle: 'No due date',
@@ -572,7 +566,7 @@ class _DueRow extends StatelessWidget {
         muted: true,
         divider: divider,
         onTap: () =>
-            context.push('/service/${visit.id}/edit?vehicle=$vehicleId'),
+            showSetDueSheet(context, vehicleId: vehicleId, visits: visits),
       );
     }
     if (it == null) {

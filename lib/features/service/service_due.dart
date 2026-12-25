@@ -33,18 +33,13 @@ Map<String, List<ServiceVisit>> visitsByService(Iterable<ServiceVisit> visits) {
 }
 
 /// The latest visit of each service, when it says when the next one is due.
-List<ServiceVisit> currentDues(Iterable<ServiceVisit> visits) => [
-  for (final list in visitsByService(visits).values)
-    if (hasDue(list.first)) list.first,
-];
+List<ServiceVisit> currentDues(Iterable<ServiceVisit> visits) =>
+    latestOfEach(visits).where(hasDue).toList();
 
-/// The visit to add a due point to when none has one: the latest regular
-/// service, or else the latest of any kind.
-ServiceVisit? visitToSet(Iterable<ServiceVisit> visits) {
-  final by = visitsByService(visits);
-  return by[ServiceVisitType.general]?.first ??
-      ([...visits]..sort(_newestFirst)).firstOrNull;
-}
+/// The latest visit of each service, newest first.
+List<ServiceVisit> latestOfEach(Iterable<ServiceVisit> visits) => [
+  for (final list in visitsByService(visits).values) list.first,
+];
 
 /// How far apart two services were set, in whole months where it is.
 typedef DueGap = ({int? km, int? months, int? days});

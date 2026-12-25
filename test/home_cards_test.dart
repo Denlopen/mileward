@@ -1,14 +1,17 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mileward/data/database.dart';
+import 'package:mileward/data/providers.dart';
 import 'package:mileward/features/fuel/fuel_form_screen.dart';
 import 'package:mileward/features/fuel/fuel_screen.dart';
 import 'package:mileward/features/service/service_form_screen.dart';
 import 'package:mileward/widgets/bento.dart';
+import 'package:mileward/widgets/grouped.dart';
 import 'package:mileward/widgets/spring_card.dart';
 
 import 'helpers.dart';
@@ -97,17 +100,113 @@ void main() {
     expect(find.byType(ServiceFormScreen), findsOneWidget);
   });
 
+  Future<void> openSet(WidgetTester t) async {
+    await t.tap(find.widgetWithText(BentoListRow, 'Service'));
+    await settle(t);
+    expect(find.text('Which service?'), findsOneWidget);
+  }
+
+  Future<void> pick(WidgetTester t, String service) async {
+    await t.tap(find.widgetWithText(GroupedTile, service));
+    await settle(t);
+    await settle(t);
+  }
+
   home(
-    'Service without a due date opens the visit to set one',
-    before: (db, v) => db.insertServiceVisit(_inspection(v)),
+    'Set asks which service, and sets that one, not the last one added',
+    before: (db, v) async {
+      await db.insertServiceVisit(
+        ServiceVisitsCompanion.insert(
+          vehicleId: v,
+          date: DateTime(2026, 6, 1, 12),
+          odometerKm: const Value(45000),
+          type: const Value('coolant'),
+          cost: const Value(80),
+          notes: const Value('Flushed'),
+        ),
+      );
+      await db.insertServiceVisit(_inspection(v));
+      // At odds with the coolant's reading, which isn't being changed here.
+      await db.insertServiceVisit(
+        ServiceVisitsCompanion.insert(
+          vehicleId: v,
+          date: DateTime(2026, 7),
+          odometerKm: const Value(44000),
+          type: const Value('battery'),
+        ),
+      );
+    },
     (t, v) async {
       expect(find.text('No due date'), findsOneWidget);
-      expect(find.text('Set'), findsOneWidget);
-      await t.tap(find.widgetWithText(BentoListRow, 'Service'));
+      await openSet(t);
+      expect(find.text('Last done 28 Nov 2026'), findsOneWidget);
+      await pick(t, 'Coolant');
+      expect(find.text('Next coolant'), findsOneWidget);
+      expect(
+        find.textContaining('Last done 1 Jun 2026 at 45,000 km.'),
+        findsOneWidget,
+      );
+      // Only the due point: the rest of the old visit stays out of the way.
+      expect(find.text('TYPE'), findsNothing);
+      expect(find.text('Delete service visit'), findsNothing);
+
+      final save = find.widgetWithText(FilledButton, 'Save due date');
+      final field = find.byType(TextFormField);
+      await tapVisible(t, save);
+      expect(find.text('Enter a reading or pick a date'), findsOneWidget);
+      await t.enterText(field, '40000');
+      await tapVisible(t, save);
+      expect(find.textContaining('not the gap'), findsOneWidget);
+      await t.enterText(field, '85000');
+      await tapVisible(t, save);
       await settle(t);
-      await settle(t);
-      expect(find.text('Edit service visit'), findsOneWidget);
+
+      expect(find.text('Coolant due in'), findsOneWidget);
+      expect(find.text('No due date'), findsNothing);
+      final db = ProviderScope.containerOf(
+        t.element(find.byType(BentoListRow).first),
+      ).read(databaseProvider);
+      final (saved, car) = (await t.runAsync(
+        () async =>
+            (await db.watchServiceVisits(v).first, await db.vehicleById(v)),
+      ))!;
+      expect(
+        [for (final s in saved) (s.type, s.nextDueKm, s.odometerKm, s.cost)],
+        [
+          ('inspection', null, null, null),
+          ('battery', null, 44000, null),
+          ('coolant', 85000, 45000, 80),
+        ],
+      );
+      expect(saved.last.notes, 'Flushed');
+      expect(car!.odometerKm, 48210);
+    },
+  );
+
+  home(
+    'Set can also start a service that was never logged',
+    before: (db, v) => db.insertServiceVisit(_inspection(v)),
+    (t, v) async {
+      await openSet(t);
+      await pick(t, 'Another service');
+      expect(find.byType(ServiceFormScreen), findsOneWidget);
+      expect(find.text('Add service visit'), findsWidgets);
       expect(find.text('NEXT ONE DUE'), findsOneWidget);
+    },
+  );
+
+  home(
+    'a due reading needs a car that has one to count from',
+    before: (db, v) async {
+      await db.insertServiceVisit(_inspection(v));
+      await db.updateVehicle(v, const VehiclesCompanion(odometerKm: Value(0)));
+    },
+    (t, v) async {
+      await openSet(t);
+      await pick(t, 'Inspection');
+      await t.enterText(find.byType(TextFormField), '85000');
+      await tapVisible(t, find.widgetWithText(FilledButton, 'Save due date'));
+      expect(find.textContaining('Pick a date too'), findsOneWidget);
     },
   );
 

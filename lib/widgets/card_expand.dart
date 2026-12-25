@@ -38,6 +38,9 @@ abstract final class CardLaunch {
     _pending = LaunchedCard._(origin, rect, onReturn, scale);
   }
 
+  /// What was marked last. A row that opens a sheet keeps it for [returnTo].
+  static LaunchOrigin? get origin => _pending?._origin;
+
   /// Where the page should close to if the thing tapped is gone by then,
   /// e.g. a row in a sheet that has since been dismissed.
   static void returnTo(LaunchOrigin origin) => _pending?._fallback = origin;
