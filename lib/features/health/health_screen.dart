@@ -303,8 +303,6 @@ class _PlanCard extends StatelessWidget {
     if (fitted.isEmpty) {
       return _Entry(
         label: wheels.length == 1 ? '$label tyre' : '$label tyres',
-        figure: 'Add',
-        figureSize: 30,
         note: 'Not tracked yet',
         onTap: () => context.push(
           '/tyre/new?vehicle=$vehicleId&wheels=${wheels.join(',')}',
@@ -361,8 +359,6 @@ class _BatteryEntry extends StatelessWidget {
     if (b == null) {
       return _Entry(
         label: 'Battery',
-        figure: 'Add',
-        figureSize: 30,
         note: 'Not tracked yet',
         onTap: () => context.push('/battery/new?vehicle=$vehicleId'),
       );
@@ -383,23 +379,35 @@ class _BatteryEntry extends StatelessWidget {
   }
 }
 
+/// "Add", the same wherever Health has nothing logged yet.
+class _AddWord extends StatelessWidget {
+  const _AddWord();
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'Add',
+    style: Theme.of(context).textTheme.titleLarge
+        ?.copyWith(fontWeight: FontWeight.w400),
+  );
+}
+
 /// Label, a light figure (or a left and a right one) and a note; tappable.
 class _Entry extends StatelessWidget {
   const _Entry({
     required this.label,
-    required this.figure,
+    this.figure,
     required this.note,
     required this.onTap,
     this.dot,
     this.rightFigure,
-    this.figureSize = 22,
   });
   final String label;
-  final String figure;
+
+  /// Null with nothing logged, which shows "Add".
+  final String? figure;
 
   /// Set when the two sides differ; [figure] is then the left one.
   final String? rightFigure;
-  final double figureSize;
   final String note;
   final VoidCallback onTap;
   final Color? dot;
@@ -422,23 +430,27 @@ class _Entry extends StatelessWidget {
             const SizedBox(width: double.infinity),
             CardLabel(label, dot: dot),
             const SizedBox(height: 4),
-            if (rightFigure case final right?)
+            if ((figure, rightFigure) case (final left?, final right?))
               Semantics(
-                label: 'Left $figure, right $right',
+                label: 'Left $left, right $right',
                 excludeSemantics: true,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Row(
                     children: [
-                      BigFigure(figure, unit: 'L', size: 22),
+                      BigFigure(left, unit: 'L', size: 22),
                       const SizedBox(width: 14),
                       BigFigure(right, unit: 'R', size: 22),
                     ],
                   ),
                 ),
               )
-            else
-              BigFigure(figure, size: figureSize),
+            else if (figure case final figure?)
+              BigFigure(figure, size: 22)
+            else ...[
+              const _AddWord(),
+              const SizedBox(height: 4),
+            ],
             Text(
               note,
               maxLines: 1,
@@ -609,10 +621,7 @@ class _EmptyCover extends StatelessWidget {
         children: [
           CardLabel(label),
           const SizedBox(height: 14),
-          Text(
-            'Add',
-            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w400),
-          ),
+          const _AddWord(),
           const SizedBox(height: 4),
           Text(message, style: text.bodySmall),
         ],
@@ -642,10 +651,7 @@ class _WarrantyCard extends StatelessWidget {
           children: [
             const CardLabel('Warranties'),
             const SizedBox(height: 14),
-            Text(
-              'Add',
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w400),
-            ),
+            const _AddWord(),
             const SizedBox(height: 4),
             Text('No warranties tracked yet', style: text.bodySmall),
           ],

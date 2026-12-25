@@ -60,7 +60,8 @@ class QuietTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final glass = MilewardColors.of(context).glass;
-    final bottom = math.max(MediaQuery.viewPaddingOf(context).bottom, 12.0);
+    // Clear of the phone's gesture handle, not resting on it.
+    final bottom = math.max(MediaQuery.viewPaddingOf(context).bottom + 8, 20.0);
     const shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.all(Radius.circular(_height / 2)),
     );

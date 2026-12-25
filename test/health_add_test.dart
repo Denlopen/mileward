@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,6 +88,48 @@ void main() {
       await tester.pageBack();
       await settle(tester);
     }
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('every Add on Health looks the same', (tester) async {
+    tester.view.physicalSize = const Size(420, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    await addHatch(tester, db);
+    await pumpApp(tester, db);
+    await tester.tap(find.byTooltip('Health'));
+    await settle(tester);
+
+    final adds = tester
+        .renderObjectList<RenderParagraph>(find.text('Add'))
+        .map((p) => p.text.style)
+        .toList();
+    // Front, rear, battery, insurance, road tax, warranties.
+    expect(adds, hasLength(6));
+    expect(adds.toSet(), hasLength(1));
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('the tab bar floats clear of the gesture handle', (tester) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    await addHatch(tester, db);
+    await pumpApp(tester, db);
+
+    final plus = tester.getRect(
+      find.descendant(
+        of: find.byTooltip('Log'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    expect(plus.bottom, 900 - 24 - 8);
 
     await unmount(tester, db);
   });
