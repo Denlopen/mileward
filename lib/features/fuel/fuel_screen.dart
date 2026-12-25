@@ -8,6 +8,7 @@ import '../../../data/providers.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/money.dart';
+import '../../widgets/units_scope.dart';
 import '../dashboard/glance_logic.dart';
 import '../../widgets/grouped.dart';
 import '../../design/dates.dart';
@@ -15,8 +16,6 @@ import '../insights/insights_logic.dart';
 
 final _month = DateFormat('MMMM');
 final _monthYear = DateFormat('MMMM yyyy');
-final _km = NumberFormat.decimalPattern();
-final _litres = NumberFormat('#,##0.00');
 
 /// Fuel tab: cost per km and its trend up top, two small figures, then
 /// fill-ups by month.
@@ -75,7 +74,7 @@ class FuelScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 'Log a fill-up (or scan the receipt) to track what fuel '
-                'costs per km.',
+                'costs per ${unitsOf(context).perDistance}.',
                 style: text.bodySmall?.copyWith(fontSize: 14),
               ),
             ],
@@ -115,9 +114,9 @@ class FuelScreen extends ConsumerWidget {
           label: 'Efficiency',
           value: switch (litresPer100Km(entries)) {
             null => '–',
-            final v => v.toStringAsFixed(1),
+            final v => unitsOf(context).economy(v),
           },
-          note: 'L/100 km',
+          note: unitsOf(context).economyUnit,
         ),
         right: _SmallStat(
           label: 'Fuel this year',
@@ -156,6 +155,7 @@ class _CostPerKmCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final units = unitsOf(context);
     final perKm = fuelCostPerKm(entries);
     final series = costPerKmSeries(entries);
 
@@ -164,11 +164,11 @@ class _CostPerKmCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const CardLabel('Cost per km'),
+            CardLabel('Cost per ${units.perDistance}'),
             const SizedBox(height: 8),
             Text(
-              'One more fill-up to work it out: cost per km needs the '
-              'distance between two full tanks.',
+              'One more fill-up to work it out: cost per '
+              '${units.perDistance} needs the distance between two full tanks.',
               style: text.bodyMedium,
             ),
           ],
@@ -196,20 +196,20 @@ class _CostPerKmCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const CardLabel('Cost per km'),
+          CardLabel('Cost per ${units.perDistance}'),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: BigFigure(
-                  moneyOf(context).perKm(perKm.perKm),
+                  moneyOf(context).perKm(units.costPer(perKm.perKm)),
                   prefix: moneyOf(context).symbol,
                   size: 58,
                 ),
               ),
               Text(
-                'over ${_km.format(perKm.distanceKm)} km',
+                'over ${units.distance(perKm.distanceKm)}',
                 style: text.bodySmall,
               ),
             ],
@@ -221,7 +221,9 @@ class _CostPerKmCard extends StatelessWidget {
           if (series.length >= 2) ...[
             const SizedBox(height: 14),
             Semantics(
-              label: 'Cost per km over the last ${series.length} fill-ups',
+              label:
+                  'Cost per ${units.perDistance} over the last '
+                  '${series.length} fill-ups',
               excludeSemantics: true,
               child: Sparkline(
                 values: series,
@@ -293,8 +295,8 @@ class _FillUpRow extends StatelessWidget {
     final note = log.notes?.split('\n').first.trim();
     final subtitle = [
       fmtDayMonth.format(log.date),
-      '${_litres.format(log.liters)} L',
-      '${_km.format(log.odometerKm)} km',
+      unitsOf(context).volume(log.liters),
+      unitsOf(context).distance(log.odometerKm),
     ].join(' · ');
     return BentoListRow(
       title: station == null || station.isEmpty ? 'Fill-up' : station,

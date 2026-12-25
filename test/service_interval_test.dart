@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mileward/data/database.dart';
+import 'package:mileward/design/units.dart';
 import 'package:mileward/features/vehicles/vehicle_form_logic.dart';
 
 import 'helpers.dart';
@@ -30,14 +31,14 @@ void main() {
 
   group('interval form rules', () {
     test('validateIntervalKm: blank, 0, or >= 1000', () {
-      expect(validateIntervalKm(''), isNull);
-      expect(validateIntervalKm(null), isNull);
-      expect(validateIntervalKm('0'), isNull);
-      expect(validateIntervalKm('1000'), isNull);
-      expect(validateIntervalKm('10,000'), isNull);
-      expect(validateIntervalKm('999'), isNotNull);
-      expect(validateIntervalKm('1'), isNotNull);
-      expect(validateIntervalKm('abc'), isNotNull);
+      expect(Units.metric.checkInterval(''), isNull);
+      expect(Units.metric.checkInterval(null), isNull);
+      expect(Units.metric.checkInterval('0'), isNull);
+      expect(Units.metric.checkInterval('1000'), isNull);
+      expect(Units.metric.checkInterval('10,000'), isNull);
+      expect(Units.metric.checkInterval('999'), isNotNull);
+      expect(Units.metric.checkInterval('1'), isNotNull);
+      expect(Units.metric.checkInterval('abc'), isNotNull);
     });
 
     test('validateIntervalMonths: blank, 0, or >= 1', () {

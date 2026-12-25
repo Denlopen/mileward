@@ -2,7 +2,6 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database.dart';
@@ -16,6 +15,8 @@ import '../../widgets/form_group.dart';
 import '../../widgets/spring_card.dart';
 import '../../widgets/swatch_button.dart';
 import '../more/currency.dart';
+import '../more/units.dart';
+import '../../design/units.dart';
 import '../reminders/reminder_scheduler.dart';
 import '../vehicles/kind_picker.dart';
 import '../vehicles/vehicle_form_logic.dart';
@@ -52,6 +53,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   // Not asked: the phone's time zone says it, and More changes it.
   Currency get _currency =>
       ref.read(currencyChoiceProvider).value ?? guessCurrency(ref);
+  Units get _units => ref.read(unitsChoiceProvider).value ?? guessUnits(ref);
 
   int _step = 0;
   bool _typed = false;
@@ -101,12 +103,13 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   void _skip() {
     if (_step == 0) {
       ref.read(currencyChoiceProvider.notifier).choose(_currency);
+      ref.read(unitsChoiceProvider.notifier).choose(_units);
       ref.read(welcomeSkippedProvider.notifier).skip();
       context.pop();
       return;
     }
     if (_step == 2) {
-      if (validateOdometer(_odometer.text) != null) _odometer.clear();
+      if (_units.checkOdometer(_odometer.text) != null) _odometer.clear();
       if (_checkServiceKm(_serviceKm.text) != null) _serviceKm.clear();
     }
     _step == _steps - 1 ? _finish() : _go(_step + 1);
@@ -128,6 +131,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     }
     if (!mounted) return;
     ref.read(currencyChoiceProvider.notifier).choose(_currency);
+    ref.read(unitsChoiceProvider.notifier).choose(_units);
     ref.read(selectedVehicleIdProvider.notifier).select(id);
     // Asked here, while the dates are on screen, and not over the tour.
     if (_serviced != null || _insuranceEnds != null || _roadTaxEnds != null) {
@@ -141,14 +145,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   }
 
   Future<int> _save(AppDatabase db) async {
-    final km = parseOdometer(_odometer.text);
+    final km = _units.readKm(_odometer.text);
     final id = await db.insertVehicle(
       VehiclesCompanion.insert(
         make: _make.text.trim(),
         model: _model.text.trim(),
         plate: normalizePlate(_plate.text),
         vehicleType: Value(_kind.name),
-        serviceIntervalKm: Value(_kind.serviceKm),
+        serviceIntervalKm: Value(_units.usualInterval(_kind.serviceKm)),
         serviceIntervalMonths: Value(_kind.serviceMonths),
         fuelType: Value(_fuel),
         odometerKm: Value(km ?? 0),
@@ -162,7 +166,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         ServiceVisitsCompanion.insert(
           vehicleId: id,
           date: date,
-          odometerKm: Value(parseOdometer(_serviceKm.text)),
+          odometerKm: Value(_units.readKm(_serviceKm.text)),
           type: const Value(ServiceVisitType.general),
         ),
       );
@@ -190,12 +194,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   }
 
   String? _checkServiceKm(String? raw) {
-    final wrong = validateOdometer(raw);
+    final wrong = _units.checkOdometer(raw);
     if (wrong != null) return wrong;
-    final then = parseOdometer(raw ?? '');
+    final then = _units.readKm(raw);
     if (then == null) return null;
     if (_serviced == null) return 'Add the date of the service too';
-    final now = parseOdometer(_odometer.text);
+    final now = _units.readKm(_odometer.text);
     if (now != null && then > now) {
       return 'That is more than the ${_kind.noun} has now';
     }
@@ -349,18 +353,18 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     2,
     'Service',
     'The next one is due ${_kind.serviceMonths} months or '
-        '${NumberFormat.decimalPattern().format(_kind.serviceKm)} '
-        'km after the last. Fill in what you know.',
+        '${_units.distance(_units.usualInterval(_kind.serviceKm))} '
+        'after the last. Fill in what you know.',
     [
       FormGroup(
         children: [
           TextFormField(
             controller: _odometer,
-            decoration: fieldDeco('Odometer now', suffix: 'km'),
+            decoration: fieldDeco('Odometer now', suffix: _units.distanceUnit),
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: TextInputAction.done,
-            validator: validateOdometer,
+            validator: _units.checkOdometer,
           ),
         ],
       ),
@@ -377,7 +381,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           ),
           TextFormField(
             controller: _serviceKm,
-            decoration: fieldDeco('Odometer at that service', suffix: 'km'),
+            decoration: fieldDeco(
+              'Odometer at that service',
+              suffix: _units.distanceUnit,
+            ),
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: TextInputAction.done,

@@ -1,18 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/providers.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/money.dart';
+import '../../widgets/units_scope.dart';
 import '../service/service_form_logic.dart' show serviceVisitTypeLabel;
 import 'care_score.dart';
 import '../../widgets/grouped.dart';
 import 'insights_logic.dart';
 import '../../widgets/spring_card.dart';
-
-final _km = NumberFormat.decimalPattern();
 
 /// Where the active vehicle's money goes: totals by category, service
 /// spend by type, spend over time and fuel cost per km.
@@ -198,8 +196,9 @@ class _InsightsBody extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       'Fuel: ${moneyOf(context).symbol} '
-                      '${moneyOf(context).perKm(perKm!.perKm)} per km over '
-                      '${_km.format(perKm!.distanceKm)} km',
+                      '${moneyOf(context).perKm(unitsOf(context).costPer(perKm!.perKm))} '
+                      'per ${unitsOf(context).perDistance} over '
+                      '${unitsOf(context).distance(perKm!.distanceKm)}',
                       key: const Key('insights-per-km'),
                       style: theme.textTheme.bodyMedium,
                     ),

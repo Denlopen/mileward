@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mileward/design/units.dart';
 import 'package:mileward/features/vehicles/vehicle_form_logic.dart';
 
 void main() {
@@ -26,14 +27,14 @@ void main() {
   });
 
   test('validateOdometer is optional, whole km, sane', () {
-    expect(validateOdometer(''), isNull);
-    expect(validateOdometer('48210'), isNull);
-    expect(validateOdometer('48,210'), isNull);
-    expect(validateOdometer('-5'), isNotNull);
-    expect(validateOdometer('12.5'), isNotNull);
-    expect(validateOdometer('3000000'), isNotNull);
-    expect(parseOdometer('48,210'), 48210);
-    expect(parseOdometer(''), isNull);
+    expect(Units.metric.checkOdometer(''), isNull);
+    expect(Units.metric.checkOdometer('48210'), isNull);
+    expect(Units.metric.checkOdometer('48,210'), isNull);
+    expect(Units.metric.checkOdometer('-5'), isNotNull);
+    expect(Units.metric.checkOdometer('12.5'), isNotNull);
+    expect(Units.metric.checkOdometer('3000000'), isNotNull);
+    expect(Units.metric.readKm('48,210'), 48210);
+    expect(Units.metric.readKm(''), isNull);
   });
 
   test('optionalText trims and nulls empties', () {

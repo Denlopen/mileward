@@ -1,11 +1,10 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database.dart';
 import '../../design/dates.dart';
+import '../../design/units.dart';
 import '../../widgets/confirm_save.dart';
-
-final _km = NumberFormat.decimalPattern();
+import '../../widgets/units_scope.dart';
 
 /// Further than most cars go between two entries: likely a mistyped digit.
 const kOdometerJump = 10000;
@@ -21,6 +20,7 @@ String? odometerDoubt(
   DateTime date,
   List<OdometerReading> readings, {
   OdometerReading? car,
+  Units units = Units.metric,
 }) {
   final day = DateUtils.dateOnly(date);
   OdometerReading? before;
@@ -35,12 +35,12 @@ String? odometerDoubt(
     }
   }
   String at(OdometerReading r) =>
-      '${_km.format(r.km)} km from ${fmtDate.format(r.date.toLocal())}';
+      '${units.distance(r.km)} from ${fmtDate.format(r.date.toLocal())}';
   if (before != null) {
-    return '${_km.format(km)} km is lower than the ${at(before)}.';
+    return '${units.distance(km)} is lower than the ${at(before)}.';
   }
   if (after != null) {
-    return '${_km.format(km)} km is higher than the ${at(after)}.';
+    return '${units.distance(km)} is higher than the ${at(after)}.';
   }
 
   OdometerReading? last;
@@ -49,7 +49,7 @@ String? odometerDoubt(
     if (last == null || r.km > last.km) last = r;
   }
   if (last != null && km - last.km >= kOdometerJump) {
-    return '${_km.format(km)} km is ${_km.format(km - last.km)} km more than '
+    return '${units.distance(km)} is ${units.distance(km - last.km)} more than '
         'the ${at(last)}.';
   }
   return null;
@@ -70,6 +70,7 @@ Future<bool> readingIsFine(
   int? tyreId,
 }) async {
   if (km == null) return true;
+  final units = unitsOf(context);
   final car = await db.vehicleById(vehicleId);
   final doubt = odometerDoubt(
     km,
@@ -84,6 +85,7 @@ Future<bool> readingIsFine(
     car: car == null || car.odometerKm == 0 || car.odometerKm == was
         ? null
         : (date: car.odometerUpdatedAt ?? car.createdAt, km: car.odometerKm),
+    units: units,
   );
   if (doubt == null) return true;
   if (!context.mounted) return false;

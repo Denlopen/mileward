@@ -13,6 +13,8 @@ import '../../widgets/delete_section.dart';
 import '../../widgets/swatch_button.dart';
 import 'kind_picker.dart';
 import 'vehicle_form_logic.dart';
+import '../more/units.dart';
+import '../../design/units.dart';
 import '../../widgets/form_group.dart';
 
 /// Add a vehicle ([vehicleId] null) or edit an existing one.
@@ -48,6 +50,9 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
 
   bool get _editing => widget.vehicleId != null;
 
+  Units get _units => ref.read(unitsProvider);
+  int get _usualKm => _units.usualInterval(_kind.serviceKm);
+
   @override
   void initState() {
     super.initState();
@@ -65,12 +70,14 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
         _year.text = v.year?.toString() ?? '';
         _plate.text = v.plate;
         _nickname.text = v.nickname ?? '';
-        _odometer.text = v.odometerKm == 0 ? '' : v.odometerKm.toString();
+        _odometer.text = v.odometerKm == 0
+            ? ''
+            : '${_units.fromKm(v.odometerKm)}';
         _paintName.text = v.paintName ?? '';
         // Blank means the default, so only show a value the user changed.
-        _intervalKm.text = v.serviceIntervalKm == _kind.serviceKm
+        _intervalKm.text = v.serviceIntervalKm == _usualKm
             ? ''
-            : v.serviceIntervalKm.toString();
+            : '${_units.fromKm(v.serviceIntervalKm)}';
         _intervalMonths.text = v.serviceIntervalMonths == _kind.serviceMonths
             ? ''
             : v.serviceIntervalMonths.toString();
@@ -117,11 +124,13 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
       return;
     }
 
-    final km = parseOdometer(_odometer.text);
+    final km = _units.readKm(_odometer.text, was: _original?.odometerKm);
     final kmChanged = km != null && km != _original?.odometerKm;
     final year = int.tryParse(_year.text.trim());
     final paintName = optionalText(_paintName.text);
-    final intervalKm = parseInterval(_intervalKm.text, _kind.serviceKm);
+    final intervalKm =
+        _units.readKm(_intervalKm.text, was: _original?.serviceIntervalKm) ??
+        _usualKm;
     final intervalMonths = parseInterval(
       _intervalMonths.text,
       _kind.serviceMonths,
@@ -302,12 +311,12 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
                 controller: _odometer,
                 decoration: fieldDeco(
                   'Odometer',
-                  suffix: 'km',
+                  suffix: _units.distanceUnit,
                   helper: 'Current reading. Leave blank if you\'re not sure.',
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: validateOdometer,
+                validator: _units.checkOdometer,
               ),
             ],
           ),
@@ -317,15 +326,17 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
               TextFormField(
                 controller: _intervalKm,
                 decoration: fieldDeco(
-                  'Service interval (km)',
-                  hint: '${_kind.serviceKm}',
-                  suffix: 'km',
-                  helper: 'Leave blank for default ${_kind.serviceKm} km',
+                  'Service interval (${_units.distanceUnit})',
+                  hint: '${_units.fromKm(_usualKm)}',
+                  suffix: _units.distanceUnit,
+                  helper:
+                      'Leave blank for default ${_units.fromKm(_usualKm)} '
+                      '${_units.distanceUnit}',
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 textInputAction: TextInputAction.next,
-                validator: validateIntervalKm,
+                validator: _units.checkInterval,
               ),
               TextFormField(
                 controller: _intervalMonths,

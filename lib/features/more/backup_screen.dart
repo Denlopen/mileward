@@ -8,11 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/backup.dart';
 import '../../data/providers.dart';
 import '../../design/currency.dart';
+import '../../design/units.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/glass_dialog.dart';
 import '../../widgets/grouped.dart';
 import '../../widgets/spring_card.dart';
 import 'currency.dart';
+import 'units.dart';
 
 /// Where backup files are saved to and opened from. The real one uses the
 /// system file picker; tests override [backupFilesProvider] with a fake.
@@ -81,6 +83,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final json = await exportBackup(
         ref.read(databaseProvider),
         currency: ref.read(currencyProvider).code,
+        units: ref.read(unitsProvider).name,
       );
       final bytes = Uint8List.fromList(utf8.encode(jsonEncode(json)));
       final saved = await ref
@@ -129,6 +132,10 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final currency = Currency.byCode((json as Map)['currency']);
       if (currency != null && mounted) {
         await ref.read(currencyChoiceProvider.notifier).choose(currency);
+      }
+      final units = Units.values.asNameMap()[json['units']];
+      if (units != null && mounted) {
+        await ref.read(unitsChoiceProvider.notifier).choose(units);
       }
       final v = counts['vehicles'] ?? 0;
       if (cars.isEmpty && v > 0 && mounted && Navigator.canPop(context)) {

@@ -18,7 +18,7 @@ No account, no cloud, no tracking.
 ## Features
 
 - **Vehicles:** cars, motorcycles, vans and pickups, each with its own colour theme
-- **Fuel:** fill-ups, cost per km and efficiency
+- **Fuel:** fill-ups, cost per km or mile, and efficiency
 - **Service history:** visits, costs, discounts and when the next service is due
 - **Health:** tyres by wheel position, battery, warranties, insurance and road tax
 - **Reminders:** notifications before a service or renewal is due
@@ -27,9 +27,10 @@ No account, no cloud, no tracking.
 - **Warning-light guide:** what the lights on your dashboard mean
 - **Backup and restore:** one file that you keep wherever you like
 - **Currencies:** pick your own from a full list
+- **Units:** kilometres or miles, litres or US gallons
 - Light and dark mode
 
-Distances are in kilometres and the app is in English only for now.
+The app is in English only for now.
 
 ## Privacy
 

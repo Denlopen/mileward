@@ -12,6 +12,8 @@ import 'package:mileward/data/database.dart';
 import 'package:mileward/data/providers.dart';
 import 'package:mileward/features/more/backup_screen.dart';
 import 'package:mileward/features/more/currency.dart';
+import 'package:mileward/design/units.dart';
+import 'package:mileward/features/more/units.dart';
 import 'package:mileward/features/reminders/reminder_scheduler.dart';
 import 'package:mileward/features/setup/setup_screen.dart';
 import 'package:mileward/features/setup/welcome_view.dart';
@@ -224,6 +226,30 @@ void main() {
     await unmount(tester, db);
   });
 
+  testWidgets('a phone in the US is set up in miles and gallons', (
+    tester,
+  ) async {
+    const channel = MethodChannel('mileward/region');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => 'US');
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await start(tester);
+    await enterCar(tester);
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+    await press(tester, 'Continue');
+    await press(tester, 'Continue');
+    expect(find.textContaining('6,000 mi after the last'), findsOneWidget);
+    await tester.enterText(_field('Odometer now'), '30000');
+    await press(tester, 'Continue');
+    await press(tester, 'Finish');
+    expect(scope.read(unitsProvider), Units.us);
+    final car = (await allVehicles(tester, db)).single;
+    expect((car.odometerKm, car.serviceIntervalKm), (48280, 9656));
+    await unmount(tester, db);
+  });
+
   testWidgets('stops at a missing car, and Back keeps what was typed', (
     tester,
   ) async {
@@ -399,7 +425,7 @@ void main() {
     final source = AppDatabase(NativeDatabase.memory());
     await tester.runAsync(() => seedEverything(source));
     final json = await tester.runAsync(
-      () => exportBackup(source, currency: 'IDR'),
+      () => exportBackup(source, currency: 'IDR', units: 'uk'),
     );
     await tester.runAsync(source.close);
 
@@ -419,6 +445,7 @@ void main() {
       tester.element(find.byType(Scaffold).first),
     );
     expect(scope.read(currencyProvider).code, 'IDR');
+    expect(scope.read(unitsProvider), Units.uk);
     await unmount(tester, db);
   });
 

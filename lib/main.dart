@@ -12,6 +12,8 @@ import 'data/providers.dart';
 import 'design/tint.dart';
 import 'dev/demo_data.dart';
 import 'features/more/currency.dart';
+import 'features/more/units.dart';
+import 'widgets/units_scope.dart';
 import 'features/reminders/reminder_scheduler.dart';
 import 'features/setup/welcome_view.dart' show welcomeSkippedProvider;
 import 'router.dart';
@@ -64,6 +66,7 @@ Future<void> _holdLaunchScreen(
       cars.read(),
       container.read(welcomeSkippedProvider.future),
       container.read(currencyChoiceProvider.future),
+      container.read(unitsChoiceProvider.future),
       container.read(zoneRegionProvider.future),
     ]).timeout(const Duration(seconds: 2));
   } catch (_) {
@@ -96,12 +99,15 @@ class _MilewardAppState extends ConsumerState<MilewardApp> {
     final seed = seedFor(ref.watch(activeVehicleProvider));
     return MoneyScope(
       currency: ref.watch(currencyProvider),
-      child: MaterialApp.router(
-        title: 'Mileward',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(seed, Brightness.light),
-        darkTheme: buildTheme(seed, Brightness.dark),
-        routerConfig: _router,
+      child: UnitsScope(
+        units: ref.watch(unitsProvider),
+        child: MaterialApp.router(
+          title: 'Mileward',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(seed, Brightness.light),
+          darkTheme: buildTheme(seed, Brightness.dark),
+          routerConfig: _router,
+        ),
       ),
     );
   }

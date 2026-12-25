@@ -15,10 +15,13 @@ import 'receipt_scanner.dart';
 import '../../widgets/form_group.dart';
 import '../../theme.dart';
 import '../../design/currency.dart';
+import '../../design/units.dart';
 import '../more/currency.dart';
+import '../more/units.dart';
 import '../service/service_form_logic.dart' show validateCost;
 import '../../widgets/glass_sheet.dart';
 import '../../widgets/grouped.dart';
+import '../../widgets/units_scope.dart';
 
 /// Add ([logId] null) or edit an existing fuel log.
 class FuelFormScreen extends ConsumerStatefulWidget {
@@ -36,7 +39,9 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
   /// The day of the record; new ones start on today, when most are logged.
   DateTime _date = DateUtils.dateOnly(DateTime.now());
   final _odometer = TextEditingController();
-  final _liters = TextEditingController();
+
+  /// In litres or gallons, with the price per one of them.
+  final _volume = TextEditingController();
   final _price = TextEditingController();
   final _total = TextEditingController();
   final _station = TextEditingController();
@@ -58,14 +63,27 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
   /// The exact total as typed or saved; null when it is litres x price.
   double? _paid;
 
-  /// The price as it was when editing started.
+  /// The price and volume as shown when editing started. Left alone, the
+  /// record keeps its own, which may be more exact.
   String? _priceBefore;
+  String? _volumeBefore;
 
   Currency get _money => ref.read(currencyProvider);
+  Units get _units => ref.read(unitsProvider);
+
+  /// What the form shows for a price per litre.
+  String _editPrice(double perLitre) {
+    final v = _units.pricePer(perLitre);
+    return _money.editPrice(
+      _units.gallons
+          ? double.parse(v.toStringAsFixed(_money.whole ? 0 : 3))
+          : v,
+    );
+  }
 
   /// A price left alone stays valid, also after a change of currency.
   String? _checkPrice(String? raw) =>
-      raw == _priceBefore ? null : validatePrice(raw, _money);
+      raw == _priceBefore ? null : validatePrice(raw, _money, _units);
 
   bool get _editing => widget.logId != null;
 
@@ -88,12 +106,12 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     // Logged before the currency was changed: no use here.
     if (_money.checkLitre(last.pricePerLiter) != null) return;
     setState(() {
-      _carried = _price.text = _money.editPrice(last.pricePerLiter);
+      _carried = _price.text = _editPrice(last.pricePerLiter);
       _workOut();
     });
   }
 
-  /// Fills in whichever of litres and total wasn't typed.
+  /// Fills in whichever of volume and total wasn't typed.
   void _workOut() {
     final price = _money.parse(_price.text);
     final known = price != null && price > 0;
@@ -101,20 +119,20 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
       _paid = validateCost(_total.text, _money) == null
           ? _money.parse(_total.text)
           : null;
-      _liters.text = known && _paid != null
-          ? (_paid! / price).toStringAsFixed(2)
+      _volume.text = known && _paid != null
+          ? _units.editVolume(_paid! / price)
           : '';
     } else {
       _paid = null;
-      final liters = double.tryParse(_liters.text.trim());
-      final total = known && liters != null ? liters * price : null;
+      final volume = double.tryParse(_volume.text.trim());
+      final total = known && volume != null ? volume * price : null;
       _total.text = total == null
           ? ''
           : _money.edit(_money.whole ? total.roundToDouble() : total);
     }
   }
 
-  void _typedLiters(String _) => setState(() {
+  void _typedVolume(String _) => setState(() {
     _fromTotal = false;
     _workOut();
   });
@@ -148,9 +166,10 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
         orElse: () => throw StateError('not found'),
       );
       _date = DateUtils.dateOnly(_original!.date.toLocal());
-      _odometer.text = _original!.odometerKm.toString();
-      _liters.text = _original!.liters.toStringAsFixed(2);
-      _priceBefore = _money.editPrice(_original!.pricePerLiter);
+      _odometer.text = _units.fromKm(_original!.odometerKm).toString();
+      _volumeBefore = _units.editVolume(_units.fromLitres(_original!.liters));
+      _volume.text = _volumeBefore!;
+      _priceBefore = _editPrice(_original!.pricePerLiter);
       _price.text = _priceBefore!;
       _paid = _original!.totalCost;
       _total.text = _money.edit(_paid!);
@@ -163,7 +182,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
   @override
   void dispose() {
     _odometer.dispose();
-    _liters.dispose();
+    _volume.dispose();
     _price.dispose();
     _total.dispose();
     _station.dispose();
@@ -178,10 +197,16 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     }
     final db = ref.read(databaseProvider);
     final date = _date;
-    final km = parseOdometer(_odometer.text);
-    final liters = double.parse(_liters.text.trim());
+    final km = _units.readKm(_odometer.text, was: _original?.odometerKm);
+    final volume = double.parse(_volume.text.trim());
     final price = _money.parse(_price.text)!;
-    final totalCost = _paid ?? liters * price;
+    final totalCost = _paid ?? volume * price;
+    final liters = _volume.text == _volumeBefore
+        ? _original!.liters
+        : _units.toLitres(volume);
+    final pricePerLiter = _price.text == _priceBefore
+        ? _original!.pricePerLiter
+        : _units.pricePerLitre(price);
     setState(() => _saving = true);
 
     final same = _original?.odometerKm == km && _original?.date == date;
@@ -208,7 +233,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
           date: Value(date),
           odometerKm: Value(km!),
           liters: Value(liters),
-          pricePerLiter: Value(price),
+          pricePerLiter: Value(pricePerLiter),
           totalCost: Value(totalCost),
           station: Value(
             _station.text.trim().isEmpty ? null : _station.text.trim(),
@@ -224,7 +249,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
           date: date,
           odometerKm: km!,
           liters: liters,
-          pricePerLiter: price,
+          pricePerLiter: pricePerLiter,
           totalCost: totalCost,
           station: Value(
             _station.text.trim().isEmpty ? null : _station.text.trim(),
@@ -281,13 +306,13 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                 controller: _odometer,
                 decoration: fieldDeco(
                   'Odometer',
-                  suffix: 'km',
+                  suffix: _units.distanceUnit,
                   helper: 'Reading at this fill-up',
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 textInputAction: TextInputAction.next,
-                validator: validateOdometer,
+                validator: (raw) => validateOdometer(raw, _units),
               ),
             ],
           ),
@@ -300,11 +325,11 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                   Expanded(
                     flex: 2,
                     child: TextFormField(
-                      controller: _liters,
+                      controller: _volume,
                       decoration: fieldDeco(
-                        'Litres',
-                        suffix: 'L',
-                        helper: _fromTotal && _liters.text.isNotEmpty
+                        _units.gallons ? 'Gallons' : 'Litres',
+                        suffix: _units.volumeUnit,
+                        helper: _fromTotal && _volume.text.isNotEmpty
                             ? 'From the total'
                             : 'Amount pumped',
                       ),
@@ -312,8 +337,8 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                         decimal: true,
                       ),
                       textInputAction: TextInputAction.next,
-                      validator: validateLiters,
-                      onChanged: _typedLiters,
+                      validator: (raw) => validateVolume(raw, _units),
+                      onChanged: _typedVolume,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -324,11 +349,11 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                       builder: (context, _) => TextFormField(
                         controller: _price,
                         decoration: fieldDeco(
-                          'Price per litre',
+                          'Price per ${_units.volumeWord}',
                           suffix: _money.symbol,
                           helper: _carried != null && _price.text == _carried
                               ? 'Same as last time'
-                              : 'What you pay per litre',
+                              : 'What you pay per ${_units.volumeWord}',
                         ),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
@@ -347,7 +372,8 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                 decoration: fieldDeco(
                   'Total paid',
                   suffix: _money.symbol,
-                  helper: "Don't know the litres? Type this instead",
+                  helper:
+                      "Don't know the ${_units.volumeWord}s? Type this instead",
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -454,13 +480,13 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
       filled.add('date');
     }
     if (r.liters != null) {
-      _liters.text = fmt(r.liters!);
-      filled.add('litres');
+      _volume.text = fmt(_units.fromLitres(r.liters!));
+      filled.add('${_units.volumeWord}s');
     }
     if (r.pricePerLiter != null) {
       _price.text = _money.whole
-          ? _money.edit(r.pricePerLiter!)
-          : fmt(r.pricePerLiter!);
+          ? _money.edit(_units.pricePer(r.pricePerLiter!).roundToDouble())
+          : fmt(_units.pricePer(r.pricePerLiter!));
       filled.add('price');
     }
     if (r.station != null && _station.text.trim().isEmpty) {
@@ -558,7 +584,8 @@ class _ScanCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Fills litres, price and total. Read on this phone.',
+                        'Fills ${unitsOf(context).volumeWord}s, price and '
+                        'total. Read on this phone.',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],

@@ -3,6 +3,7 @@ library;
 
 import '../../data/database.dart' show FuelLog;
 import '../../design/currency.dart';
+import '../../design/units.dart';
 
 /// Upper-cases a plate and collapses runs of spaces.
 String normalizePlate(String raw) =>
@@ -11,34 +12,32 @@ String normalizePlate(String raw) =>
 String? validateRequired(String? raw, String what) =>
     (raw == null || raw.trim().isEmpty) ? 'Enter the $what' : null;
 
-/// Odometer: required, as fuel use is measured between readings; whole km.
-String? validateOdometer(String? raw) {
-  final t = (raw ?? '').trim().replaceAll(',', '');
-  if (t.isEmpty) return 'Enter the odometer reading';
-  final km = int.tryParse(t);
-  if (km == null || km < 0) return 'Enter whole kilometres, e.g. 50000';
-  if (km > 2000000) return 'That reading looks too high';
-  return null;
-}
+/// Odometer: required, as fuel use is measured between readings.
+String? validateOdometer(String? raw, [Units units = Units.metric]) =>
+    (raw ?? '').trim().isEmpty
+    ? 'Enter the odometer reading'
+    : units.checkOdometer(raw);
 
-int? parseOdometer(String raw) => int.tryParse(raw.trim().replaceAll(',', ''));
-
-/// Litres: required, positive.
-String? validateLiters(String? raw) {
+/// Litres or gallons: required, positive.
+String? validateVolume(String? raw, [Units units = Units.metric]) {
   final t = (raw ?? '').trim();
-  if (t.isEmpty) return 'Enter the litres';
-  final l = double.tryParse(t);
-  if (l == null || l <= 0) return 'Enter a positive number';
-  if (l > 200) return 'That looks too high for one fill-up';
+  if (t.isEmpty) return 'Enter the ${units.volumeWord}s';
+  final v = double.tryParse(t);
+  if (v == null || v <= 0) return 'Enter a positive number';
+  if (units.toLitres(v) > 200) return 'That looks too high for one fill-up';
   return null;
 }
 
-/// Price per litre: required, positive, and believable in [money].
-String? validatePrice(String? raw, Currency money) {
+/// Price per litre or gallon: required, positive, and believable in [money].
+String? validatePrice(
+  String? raw,
+  Currency money, [
+  Units units = Units.metric,
+]) {
   if ((raw ?? '').trim().isEmpty) return 'Enter the price';
   final p = money.parse(raw);
   if (p == null || p <= 0) return money.askAmount;
-  return money.checkLitre(p);
+  return money.checkLitre(units.pricePerLitre(p));
 }
 
 /// The most recent fill-up by date; of two on one day, the one logged last.

@@ -10,6 +10,7 @@ import '../../widgets/grouped.dart';
 import '../../widgets/spring_card.dart';
 import '../tour/tour.dart';
 import 'currency.dart';
+import 'units.dart';
 
 /// More (from the ••• on Home), laid out like iOS Settings: your vehicles (tap to switch), then
 /// Insights, tools and About. The four main records are tabs already, so
@@ -97,6 +98,12 @@ class MoreScreen extends ConsumerWidget {
                       title: 'Currency',
                       value: ref.watch(currencyProvider).symbol,
                       onTap: () => changeCurrency(context, ref),
+                    ),
+                    GroupedTile(
+                      icon: Icons.straighten_rounded,
+                      title: 'Units',
+                      value: ref.watch(unitsProvider).short,
+                      onTap: () => changeUnits(context, ref),
                     ),
                     // It points at Home's cards, so it needs a car too.
                     if (list.isNotEmpty)

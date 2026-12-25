@@ -49,6 +49,7 @@ Future<Map<String, dynamic>> exportBackup(
   AppDatabase db, {
   DateTime? now,
   String? currency,
+  String? units,
 }) async {
   List<Map<String, dynamic>> rows<D extends DataClass>(List<D> list) => [
     for (final r in list) r.toJson(),
@@ -59,6 +60,8 @@ Future<Map<String, dynamic>> exportBackup(
     'schemaVersion': db.schemaVersion,
     // Its code. Not in older backups; older versions of the app ignore it.
     'currency': ?currency,
+    // Only how to show them: records are always in km and litres.
+    'units': ?units,
     'exportedAt': (now ?? DateTime.now()).toUtc().toIso8601String(),
     'tables': {
       'vehicles': rows(await db.select(db.vehicles).get()),

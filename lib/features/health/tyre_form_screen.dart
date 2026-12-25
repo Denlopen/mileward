@@ -9,6 +9,8 @@ import '../../../data/providers.dart';
 import '../../data/vehicle_kind.dart';
 import '../fuel/odometer_check.dart';
 import '../vehicles/vehicle_form_logic.dart';
+import '../more/units.dart';
+import '../../design/units.dart';
 import '../../theme.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/delete_section.dart';
@@ -81,9 +83,8 @@ class _TyreFormScreenState extends ConsumerState<TyreFormScreen> {
         _brand.text = tyre.brand;
         _model.text = tyre.model ?? '';
         _size.text = tyre.size ?? '';
-        _odometer.text = tyre.odometerKm == null
-            ? ''
-            : tyre.odometerKm.toString();
+        final km = tyre.odometerKm;
+        _odometer.text = km == null ? '' : '${_units.fromKm(km)}';
         _position = tyre.wheelPosition;
         _fittingDate = tyre.fittingDate;
         _replacementDate = tyre.replacementDate;
@@ -124,8 +125,9 @@ class _TyreFormScreenState extends ConsumerState<TyreFormScreen> {
     _wheelError = false;
   });
 
+  Units get _units => ref.read(unitsProvider);
   int? get _odometerValue =>
-      _odometer.text.trim().isEmpty ? null : int.parse(_odometer.text.trim());
+      _units.readKm(_odometer.text, was: _original?.odometerKm);
 
   String? get _modelValue =>
       _model.text.trim().isEmpty ? null : _model.text.trim();
@@ -388,11 +390,11 @@ class _TyreFormScreenState extends ConsumerState<TyreFormScreen> {
                 controller: _odometer,
                 decoration: fieldDeco(
                   'Odometer at fitting (optional)',
-                  suffix: 'km',
+                  suffix: _units.distanceUnit,
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: validateOdometer,
+                validator: _units.checkOdometer,
                 textInputAction: TextInputAction.next,
               ),
             ],

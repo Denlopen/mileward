@@ -23,20 +23,6 @@ String serviceVisitTypeLabel(String type) => switch (type) {
   _ => type,
 };
 
-/// Odometer: optional (blank means "skip"); whole km, 0..2,000,000.
-String? validateOdometer(String? raw) {
-  final t = (raw ?? '').trim().replaceAll(',', '');
-  if (t.isEmpty) return null;
-  final km = int.tryParse(t);
-  if (km == null || km < 0) return 'Enter whole kilometres, e.g. 50000';
-  if (km > 2000000) return 'That reading looks too high';
-  return null;
-}
-
-/// Odometer in km, or null when blank/invalid. Commas are ignored.
-int? parseOdometer(String? raw) =>
-    int.tryParse((raw ?? '').trim().replaceAll(',', ''));
-
 /// Cost: optional (blank means "unknown"); a positive number.
 String _askPlain(String raw) =>
     'Write ${raw.trim().replaceAll('.', '')} without the dot';

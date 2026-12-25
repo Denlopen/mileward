@@ -41,30 +41,6 @@ String? validateYear(String? raw, {DateTime? now}) {
   return null;
 }
 
-/// Odometer is optional (blank means not recorded yet), whole km, >= 0.
-String? validateOdometer(String? raw) {
-  final t = (raw ?? '').trim().replaceAll(',', '');
-  if (t.isEmpty) return null;
-  final km = int.tryParse(t);
-  if (km == null || km < 0) return 'Enter whole kilometres, e.g. 50000';
-  if (km > 2000000) return 'That reading looks too high';
-  return null;
-}
-
-int? parseOdometer(String raw) => int.tryParse(raw.trim().replaceAll(',', ''));
-
-/// Service interval in km is optional (blank = default). 0 disables the
-/// km-based reminder; otherwise at least 1000 km.
-String? validateIntervalKm(String? raw) {
-  final t = (raw ?? '').trim().replaceAll(',', '');
-  if (t.isEmpty) return null;
-  final km = int.tryParse(t);
-  if (km == null || km < 0) return 'Enter whole kilometres, e.g. 10000';
-  if (km != 0 && km < 1000) return 'Use 0 to turn off, or at least 1000 km';
-  if (km > 1000000) return 'That interval looks too high';
-  return null;
-}
-
 /// Service interval in months is optional (blank = default). 0 disables the
 /// months-based reminder; otherwise at least 1 month.
 String? validateIntervalMonths(String? raw) {

@@ -12,6 +12,8 @@ import '../../design/tint.dart';
 import '../../theme.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/money.dart';
+import '../../design/units.dart';
+import '../../widgets/units_scope.dart';
 import '../../widgets/card_expand.dart';
 import '../../widgets/glass_sheet.dart';
 import '../../widgets/grouped.dart';
@@ -24,7 +26,6 @@ import '../../design/dates.dart';
 import 'glance_logic.dart';
 import '../health/tyre_glance.dart';
 
-final _km = NumberFormat.decimalPattern();
 final _dayMonth = DateFormat('EEE d MMM');
 
 /// Home: the car at a glance as cards of mixed sizes. The most urgent
@@ -77,7 +78,7 @@ class _Home extends ConsumerWidget {
     return TabPage(
       plate: v.plate,
       title: v.nickname ?? v.model,
-      subtitle: '${_km.format(v.odometerKm)} km',
+      subtitle: unitsOf(context).distance(v.odometerKm),
       onTitleTap: () => _showCarSheet(context, ref, v),
       trailing: TourSpot(TourStop.more, child: const _MoreButton()),
       children: [
@@ -292,7 +293,8 @@ class _LeadItem extends StatelessWidget {
         : colors.secondaryLabel;
     final accent = overdue ? Colors.white : scheme.primary;
 
-    // Days when dated; km for a km-only service or one already over.
+    final units = unitsOf(context);
+    // Days when dated; distance for a km-only service or one already over.
     final kmOver = (item.kmLeft ?? 0) < 0;
     final days = kmOver ? null : item.daysFrom(now);
     final String figure;
@@ -308,8 +310,8 @@ class _LeadItem extends StatelessWidget {
       };
     } else {
       final km = item.kmLeft ?? 0;
-      figure = _km.format(km.abs());
-      unit = km < 0 ? 'km over' : 'km';
+      figure = units.figure(km.abs());
+      unit = km < 0 ? '${units.distanceUnit} over' : units.distanceUnit;
     }
 
     final String label = switch (item.kind) {
@@ -324,7 +326,7 @@ class _LeadItem extends StatelessWidget {
       meta = [
         if (item.date != null) _dayMonth.format(item.date!),
         if (km != null && days != null)
-          km < 0 ? '${_km.format(-km)} km over' : 'or ${_km.format(km)} km',
+          km < 0 ? '${units.distance(-km)} over' : 'or ${units.distance(km)}',
       ].join(' · ');
     } else {
       meta = [?item.note, _dayMonth.format(item.date!)].join(' · ');
@@ -572,12 +574,12 @@ class _DueRow extends StatelessWidget {
     return BentoListRow(
       title: label,
       subtitle: kind == DueKind.service
-          ? _serviceNote(it, late: late)
+          ? _serviceNote(it, unitsOf(context), late: late)
           : [?it.note, fmtDayMonth.format(it.date!)].join(' · '),
       value: late
           ? (kind == DueKind.service ? 'Overdue' : 'Expired')
           : days == null
-          ? '${_km.format(it.kmLeft ?? 0)} km'
+          ? unitsOf(context).distance(it.kmLeft ?? 0)
           : '$days ${days == 1 ? 'day' : 'days'}',
       dot: switch (it.urgency) {
         DueUrgency.overdue => colors.danger,
@@ -593,10 +595,10 @@ class _DueRow extends StatelessWidget {
 
 /// The service row's small line: the distance left as well as the days, or
 /// how far over it is.
-String _serviceNote(DueItem it, {required bool late}) {
+String _serviceNote(DueItem it, Units units, {required bool late}) {
   final km = it.kmLeft;
-  if (km != null && km < 0) return '${_km.format(-km)} km over';
-  if (!late && km != null && it.date != null) return 'or ${_km.format(km)} km';
+  if (km != null && km < 0) return '${units.distance(-km)} over';
+  if (!late && km != null && it.date != null) return 'or ${units.distance(km)}';
   return it.date == null ? 'until due' : fmtDayMonth.format(it.date!);
 }
 
@@ -619,6 +621,7 @@ class _FuelCard extends StatelessWidget {
     final series = costPerKmSeries(logs);
     final perKm = fuelCostPerKm(logs);
     final per100 = litresPer100Km(logs);
+    final units = unitsOf(context);
 
     final button = CardButton(
       label: 'Log fill-up',
@@ -660,15 +663,16 @@ class _FuelCard extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       logs.isEmpty
-                          ? 'Log fill-ups to see cost per km'
-                          : 'One more fill-up to see cost per km',
+                          ? 'Log fill-ups to see cost per ${units.perDistance}'
+                          : 'One more fill-up to see cost per '
+                                '${units.perDistance}',
                       style: text.bodyMedium,
                     ),
                   ] else ...[
                     const SizedBox(height: 12),
                     BigFigure(
-                      moneyOf(context).perKm(perKm.perKm),
-                      unit: '${moneyOf(context).symbol}/km',
+                      moneyOf(context).perKm(units.costPer(perKm.perKm)),
+                      unit: '${moneyOf(context).symbol}/${units.distanceUnit}',
                       size: 60,
                     ),
                   ],
@@ -678,7 +682,7 @@ class _FuelCard extends StatelessWidget {
                       [
                         'Filled up ${_ago(logs, now)}',
                         if (per100 != null)
-                          '${per100.toStringAsFixed(1)} L/100 km',
+                          '${units.economy(per100)} ${units.economyUnit}',
                       ].join(' · '),
                       style: text.bodySmall?.copyWith(fontSize: 13.5),
                     ),
@@ -690,7 +694,7 @@ class _FuelCard extends StatelessWidget {
               Stack(
                 children: [
                   Semantics(
-                    label: 'Cost per km trend',
+                    label: 'Cost per ${units.perDistance} trend',
                     excludeSemantics: true,
                     child: Sparkline(
                       values: series,

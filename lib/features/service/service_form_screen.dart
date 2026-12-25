@@ -13,6 +13,8 @@ import '../../widgets/bento.dart';
 import '../../widgets/delete_section.dart';
 import '../../design/currency.dart';
 import '../more/currency.dart';
+import '../more/units.dart';
+import '../../design/units.dart';
 import '../../widgets/form_group.dart';
 
 /// Add ([logId] null) or edit an existing service visit.
@@ -45,6 +47,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
   bool get _editing => widget.logId != null;
 
   Currency get _money => ref.read(currencyProvider);
+  Units get _units => ref.read(unitsProvider);
   String _shown(double? v) => v == null ? '' : _money.edit(v);
 
   @override
@@ -68,7 +71,8 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
         orElse: () => throw StateError('not found'),
       );
       _date = DateUtils.dateOnly(_original!.date.toLocal());
-      _odometer.text = _original!.odometerKm?.toString() ?? '';
+      final km = _original!.odometerKm;
+      _odometer.text = km == null ? '' : '${_units.fromKm(km)}';
       _cost.text = _shown(_original!.cost);
       _discount.text = _shown(_original!.discount);
       _type = _original!.type ?? ServiceVisitType.general;
@@ -92,7 +96,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     }
     final db = ref.read(databaseProvider);
     final date = _date;
-    final km = parseOdometer(_odometer.text);
+    final km = _units.readKm(_odometer.text, was: _original?.odometerKm);
     final cost = _money.parse(_cost.text);
     final discount = _money.parse(_discount.text);
     setState(() => _saving = true);
@@ -181,13 +185,13 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
                 controller: _odometer,
                 decoration: fieldDeco(
                   'Odometer (optional)',
-                  suffix: 'km',
+                  suffix: _units.distanceUnit,
                   helper: 'Reading at this visit',
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 textInputAction: TextInputAction.next,
-                validator: validateOdometer,
+                validator: _units.checkOdometer,
               ),
             ],
           ),

@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../data/database.dart';
@@ -10,11 +9,10 @@ import '../../widgets/bento.dart';
 import '../../widgets/card_expand.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/money.dart';
+import '../../widgets/units_scope.dart';
 import '../../widgets/grouped.dart';
 import '../../design/dates.dart';
 import 'service_form_logic.dart';
-
-final _km = NumberFormat.decimalPattern();
 
 /// History tab: what servicing has cost, then every visit on a timeline
 /// with its odometer reading, newest first, one card per year.
@@ -245,13 +243,13 @@ class _TimelineRow extends StatelessWidget {
                         TextSpan(
                           children: [
                             TextSpan(
-                              text: _km.format(e.odometerKm),
+                              text: unitsOf(context).figure(e.odometerKm!),
                               style: text.labelMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             TextSpan(
-                              text: '\nkm',
+                              text: '\n${unitsOf(context).distanceUnit}',
                               style: text.labelSmall?.copyWith(
                                 color: colors.secondaryLabel,
                               ),

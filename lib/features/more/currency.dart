@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:io' show Directory;
 
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +11,7 @@ import '../../theme.dart';
 import '../../widgets/glass_dialog.dart';
 import '../../widgets/glass_sheet.dart';
 import '../../widgets/grouped.dart';
+import 'kept_choice.dart';
 
 final currencyChoiceProvider = AsyncNotifierProvider<CurrencyChoice, Currency?>(
   CurrencyChoice.new,
@@ -38,35 +39,16 @@ Currency guessCurrency(WidgetRef ref) => Currency.guess(
   language: WidgetsBinding.instance.platformDispatcher.locale.countryCode,
 );
 
-/// The currency the user chose, null before that. Its code is kept in a small
-/// file, like the marks of the tour and setup.
-class CurrencyChoice extends AsyncNotifier<Currency?> {
-  CurrencyChoice([this._folder = getApplicationSupportDirectory]);
-  final Future<Directory> Function() _folder;
-
-  Future<File> _file() async => File('${(await _folder()).path}/currency');
+/// The currency the user chose, kept as its code.
+class CurrencyChoice extends KeptChoice<Currency> {
+  CurrencyChoice([Future<Directory> Function()? folder])
+    : super('currency', folder ?? getApplicationSupportDirectory);
 
   @override
-  Future<Currency?> build() async {
-    try {
-      final file = await _file();
-      if (!await file.exists()) return null;
-      return Currency.byCode((await file.readAsString()).trim());
-    } catch (_) {
-      return null;
-    }
-  }
+  String write(Currency choice) => choice.code;
 
-  Future<void> choose(Currency currency) async {
-    state = AsyncData(currency);
-    try {
-      final file = await _file();
-      await file.parent.create(recursive: true);
-      await file.writeAsString(currency.code);
-    } catch (e) {
-      debugPrint('Currency: $e');
-    }
-  }
+  @override
+  Currency? read(String text) => Currency.byCode(text);
 }
 
 /// The list of currencies in a drawer. Null when closed without choosing.
