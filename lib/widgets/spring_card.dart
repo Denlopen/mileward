@@ -101,6 +101,11 @@ const _kMelt = 0.35;
 /// few frames, before the page has reached the button.
 const _kMeltTime = 0.6;
 
+/// How open the page is when the part of it lying over the card's neighbours
+/// starts to thin out. Its own words are all but gone by then, or they would
+/// cross with the words on those cards.
+const _kSpill = 0.28;
+
 /// How solid a page is as it melts into a bare button: [t] is how open it
 /// is, [time] what is left of the route's clock (null under a back swipe,
 /// where the finger sets the pace).
@@ -452,7 +457,14 @@ class _CardMorph extends StatelessWidget {
                   ),
                 ),
                 Positioned.fill(
-                  child: BarMelt(
+                  child: LandingMelt(
+                    card: start,
+                    radius: card.radius * k,
+                    // Tied to distance alone: what spills over is gone once
+                    // the page is as small as the card.
+                    spill: atRest || card.bare || card.gone
+                        ? 1
+                        : (t / _kSpill).clamp(0.0, 1.0),
                     top: card.barTop,
                     solid: atRest || card.barTop == null
                         ? 1
@@ -559,57 +571,103 @@ class _CardMorph extends StatelessWidget {
   }
 }
 
-/// Thins out the part of a page that lands behind the tab bar, so the real bar
-/// comes through as it arrives. The page is drawn over the whole screen, and
-/// would otherwise cover the bar until it is removed.
+/// Thins out a page as it lands, wherever it covers something other than its
+/// own card: the cards around it, and the tab bar when the card reaches behind
+/// it. The page is drawn over the whole screen, and would otherwise hide them
+/// until it is removed. Over the card itself it stays whole, so the card's
+/// words never show twice.
 ///
-/// Takes no layer while [solid] is 1, so an open page costs nothing extra.
-class BarMelt extends SingleChildRenderObjectWidget {
-  const BarMelt({
+/// Takes no layer while nothing is thinned, so an open page costs nothing
+/// extra.
+class LandingMelt extends SingleChildRenderObjectWidget {
+  const LandingMelt({
     super.key,
+    required this.card,
+    required this.radius,
+    required this.spill,
     required this.top,
     required this.solid,
     required super.child,
   });
 
+  /// The card the page lands on, and its corner radius.
+  final Rect card;
+  final double radius;
+
+  /// How much of the page is left outside [card], 0 to 1.
+  final double spill;
+
   /// Where the bar's glass starts, from the top of the screen.
   final double? top;
 
-  /// How much of the page is left from there down, 0 to 1.
+  /// How much of the page is left from [top] down, 0 to 1.
   final double solid;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderBarMelt(top ?? 0, solid);
+      _RenderLandingMelt(card, radius, spill, top ?? 0, solid);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderBarMelt).update(top ?? 0, solid);
+      (renderObject as _RenderLandingMelt).update(
+        card,
+        radius,
+        spill,
+        top ?? 0,
+        solid,
+      );
 }
 
-class _RenderBarMelt extends RenderProxyBox {
-  _RenderBarMelt(this._top, this._solid);
+class _RenderLandingMelt extends RenderProxyBox {
+  _RenderLandingMelt(
+    this._card,
+    this._radius,
+    this._spill,
+    this._top,
+    this._solid,
+  );
+  Rect _card;
+  double _radius;
+  double _spill;
   double _top;
   double _solid;
 
   /// The thinning starts a little above the glass, so it has no hard line.
   static const _soft = 24.0;
 
-  void update(double top, double solid) {
-    if (top == _top && solid == _solid) return;
+  bool get _thins => _solid < 1 || _spill < 1;
+
+  void update(
+    Rect card,
+    double radius,
+    double spill,
+    double top,
+    double solid,
+  ) {
+    if (card == _card &&
+        radius == _radius &&
+        spill == _spill &&
+        top == _top &&
+        solid == _solid) {
+      return;
+    }
     final layered = alwaysNeedsCompositing;
+    final thinned = _thins;
+    _card = card;
+    _radius = radius;
+    _spill = spill;
     _top = top;
     _solid = solid;
     if (layered != alwaysNeedsCompositing) markNeedsCompositingBitsUpdate();
-    markNeedsPaint();
+    if (thinned || _thins) markNeedsPaint();
   }
 
   @override
-  bool get alwaysNeedsCompositing => child != null && _solid < 1;
+  bool get alwaysNeedsCompositing => child != null && _thins;
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (_solid >= 1) {
+    if (!_thins) {
       layer = null;
       super.paint(context, offset);
       return;
@@ -627,7 +685,27 @@ class _RenderBarMelt extends RenderProxyBox {
       ..maskRect = offset & size
       ..blendMode = BlendMode.dstIn;
     layer = mask;
-    context.pushLayer(mask, super.paint, offset);
+    context.pushLayer(mask, _paintThinned, offset);
+  }
+
+  /// The page, with everything around the card rubbed out by [_spill].
+  void _paintThinned(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    if (_spill >= 1) return;
+    context.canvas.drawPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(offset & size)
+        ..addRSuperellipse(
+          RSuperellipse.fromRectAndRadius(
+            _card.shift(offset),
+            Radius.circular(_radius),
+          ),
+        ),
+      Paint()
+        ..blendMode = BlendMode.dstOut
+        ..color = Colors.black.withValues(alpha: 1 - _spill),
+    );
   }
 }
 

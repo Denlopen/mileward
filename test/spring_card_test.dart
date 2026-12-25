@@ -163,13 +163,14 @@ void main() {
       await tester.tapAt(card.topCenter + const Offset(0, 12));
       await settle(tester);
       expect(find.byType(InsuranceScreen), findsOneWidget);
-      double solid() => tester.widget<BarMelt>(find.byType(BarMelt)).solid;
+      double solid() =>
+          tester.widget<LandingMelt>(find.byType(LandingMelt)).solid;
       expect(solid(), 1, reason: 'open');
 
       final seen = <double>[];
       await close();
       for (var i = 0; i < 90; i++) {
-        if (find.byType(BarMelt).evaluate().isEmpty) break;
+        if (find.byType(LandingMelt).evaluate().isEmpty) break;
         seen.add(solid());
         await tester.pump(const Duration(milliseconds: 8));
       }
@@ -214,6 +215,34 @@ void main() {
       final seen = await closing(tester, (_) => 1800, tester.pageBack);
       expect(seen.toSet(), {1.0});
     });
+  });
+
+  testWidgets('a landing page thins out over the cards around its own', (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    final card = tester.getRect(homeCard().first);
+    await tester.tapAt(card.topCenter + const Offset(0, 12));
+    await settle(tester);
+    LandingMelt melt() => tester.widget(find.byType(LandingMelt));
+    expect(melt().spill, 1, reason: 'open');
+
+    await tester.pageBack();
+    final seen = <double>[];
+    for (var i = 0; i < 90; i++) {
+      if (find.byType(LandingMelt).evaluate().isEmpty) break;
+      seen.add(melt().spill);
+      // Only what lies outside the card itself is thinned.
+      expect(melt().card.center, within(distance: 1, from: card.center));
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    expect(find.byType(InsuranceScreen), findsNothing);
+    expect(seen.last, lessThan(0.03));
+    expect(seen.where((s) => s > 0.05 && s < 0.95).length, greaterThan(4));
+    for (var i = 1; i < seen.length; i++) {
+      expect(seen[i - 1] - seen[i], inInclusiveRange(-0.001, 0.25));
+    }
+    await unmount(tester, db);
   });
 
   testWidgets('an emptied glass card stays glass in dark mode', (tester) async {
