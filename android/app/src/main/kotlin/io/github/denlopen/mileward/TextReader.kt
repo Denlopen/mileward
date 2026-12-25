@@ -9,10 +9,12 @@ import com.googlecode.leptonica.android.AdaptiveMap
 import com.googlecode.leptonica.android.Convert
 import com.googlecode.leptonica.android.Pix
 import com.googlecode.leptonica.android.ReadFile
+import com.googlecode.leptonica.android.Rotate
 import com.googlecode.leptonica.android.Skew
 import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.math.max
 
 /** Reads the text in a photo with Tesseract, on the phone. Slow: not for the main thread. */
@@ -98,9 +100,18 @@ class TextReader(private val context: Context) {
         colour.recycle()
         val even = AdaptiveMap.backgroundNormMorph(grey, 4, 9, 200)
         grey.recycle()
-        val level = Skew.deskew(even, 4, 12f, 1f, 2, 130, FloatArray(2))
+        val tilt = FloatArray(2) // degrees, confidence
+        val level = Skew.deskew(even, 4, 12f, 1f, 2, 130, tilt)
+        // Leptonica measures the tilt of a sparse receipt well, but below a confidence of 3 leaves
+        // it tilted. Turn it here, unless it's so slight that turning would only blur small print.
+        if (tilt[1] >= 3f || tilt[1] < 1.5f || abs(tilt[0]) < 2f) {
+            even.recycle()
+            return level
+        }
+        level.recycle()
+        val turned = Rotate.rotate(even, tilt[0], true, false)
         even.recycle()
-        return level
+        return turned
     }
 
     /** Tesseract reads its model from a file, so unpack it once. */
