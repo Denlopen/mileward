@@ -562,6 +562,27 @@ class _CardMorph extends StatelessWidget {
                     ),
                   ),
                 ),
+                // The page passes behind the tab bar, which slides away below
+                // as it opens and comes back up as it closes.
+                if (card.stage case BarStage(:final copy?) && final stage
+                    when !atRest)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: BarSpot(
+                          stage: stage,
+                          isDouble: true,
+                          child: FractionalTranslation(
+                            translation: Offset(0, t.clamp(0.0, 1.0)),
+                            child: copy,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             );
           },
@@ -572,10 +593,10 @@ class _CardMorph extends StatelessWidget {
 }
 
 /// Thins out a page as it lands, wherever it covers something other than its
-/// own card: the cards around it, and the tab bar when the card reaches behind
-/// it. The page is drawn over the whole screen, and would otherwise hide them
-/// until it is removed. Over the card itself it stays whole, so the card's
-/// words never show twice.
+/// own card: the cards around it, and the foot of the screen when the card
+/// reaches behind the tab bar, where the tabs fade out and the page doesn't.
+/// It would otherwise hide them until it is removed. Over the card itself it
+/// stays whole, so the card's words never show twice.
 ///
 /// Takes no layer while nothing is thinned, so an open page costs nothing
 /// extra.

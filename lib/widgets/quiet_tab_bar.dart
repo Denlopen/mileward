@@ -38,6 +38,7 @@ class QuietTabBar extends StatelessWidget {
     required this.onSelected,
     required this.onLog,
     this.glide,
+    this.isDouble = false,
   });
 
   final List<QuietTab> tabs;
@@ -50,6 +51,10 @@ class QuietTabBar extends StatelessWidget {
   /// The round + button; gets the button itself, so what it opens can grow
   /// out of it.
   final ValueChanged<LaunchOrigin> onLog;
+
+  /// A second drawing of the bar (see [BarStage]), which the tour must not
+  /// take for the real one.
+  final bool isDouble;
 
   static const height = 56.0;
 
@@ -66,83 +71,81 @@ class QuietTabBar extends StatelessWidget {
       borderRadius: BorderRadius.all(Radius.circular(height / 2)),
     );
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, gap, 20, bottom),
-      child: TourSpot(
-        TourStop.log,
-        // One blur pass for both pieces of glass.
-        child: BackdropGroup(
-          child: SizedBox(
-            height: height,
-            child: Row(
-              children: [
-                Expanded(
-                  child: _BarGlass(
+    // One blur pass for both pieces of glass.
+    final bar = BackdropGroup(
+      child: SizedBox(
+        height: height,
+        child: Row(
+          children: [
+            Expanded(
+              child: _BarGlass(
+                child: Material(
+                  color: glass,
+                  shape: shape,
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < tabs.length; i++)
+                          Expanded(
+                            child: _TabButton(
+                              tab: tabs[i],
+                              selected: i == selectedIndex,
+                              glide: glide,
+                              index: i,
+                              count: tabs.length,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                onSelected(i);
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Tooltip(
+              message: 'Log',
+              child: Semantics(
+                button: true,
+                label: 'Log a fill-up, service or record',
+                excludeSemantics: true,
+                child: LaunchSource(
+                  radius: height / 2,
+                  fill: solidGlass(context),
+                  builder: (context, origin) => _BarGlass(
                     child: Material(
                       color: glass,
                       shape: shape,
                       clipBehavior: Clip.antiAlias,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = 0; i < tabs.length; i++)
-                              Expanded(
-                                child: _TabButton(
-                                  tab: tabs[i],
-                                  selected: i == selectedIndex,
-                                  glide: glide,
-                                  index: i,
-                                  count: tabs.length,
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    onSelected(i);
-                                  },
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Tooltip(
-                  message: 'Log',
-                  child: Semantics(
-                    button: true,
-                    label: 'Log a fill-up, service or record',
-                    excludeSemantics: true,
-                    child: LaunchSource(
-                      radius: height / 2,
-                      fill: solidGlass(context),
-                      builder: (context, origin) => _BarGlass(
-                        child: Material(
-                          color: glass,
-                          shape: shape,
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => onLog(origin),
-                            child: SizedBox.square(
-                              dimension: height,
-                              child: Icon(
-                                Icons.add_rounded,
-                                size: 26,
-                                color: scheme.onSurface,
-                              ),
-                            ),
+                      child: InkWell(
+                        onTap: () => onLog(origin),
+                        child: SizedBox.square(
+                          dimension: height,
+                          child: Icon(
+                            Icons.add_rounded,
+                            size: 26,
+                            color: scheme.onSurface,
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, gap, 20, bottom),
+      child: isDouble ? bar : TourSpot(TourStop.log, child: bar),
     );
   }
 }

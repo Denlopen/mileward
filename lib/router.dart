@@ -318,6 +318,9 @@ GoRouter buildRouter() => GoRouter(
 /// Where the tabs are between two pages, from the pages to the tab bar.
 final _tabGlide = ValueNotifier<TabGlide?>(null);
 
+/// Keeps the tab bar in front of the pages that open from behind it.
+final _barStage = BarStage();
+
 class _ShellScaffold extends ConsumerWidget {
   const _ShellScaffold({required this.shell});
   final StatefulNavigationShell shell;
@@ -329,6 +332,23 @@ class _ShellScaffold extends ConsumerWidget {
     final welcome =
         (ref.watch(vehiclesProvider).value?.isEmpty ?? false) &&
         !(ref.watch(welcomeSkippedProvider).value ?? false);
+    QuietTabBar bar({bool isDouble = false}) => QuietTabBar(
+      isDouble: isDouble,
+      selectedIndex: shell.currentIndex,
+      glide: _tabGlide,
+      onSelected: (i) =>
+          shell.goBranch(i, initialLocation: i == shell.currentIndex),
+      onLog: (button) => showQuickLog(context, ref, button),
+      tabs: [
+        for (final tab in _tabs)
+          QuietTab(
+            label: tab.label,
+            icon: tab.icon,
+            selectedIcon: tab.selectedIcon,
+          ),
+      ],
+    );
+    _barStage.copy = welcome ? null : bar(isDouble: true);
     return TourStarter(
       onHome: shell.currentIndex == 0,
       child: Scaffold(
@@ -352,21 +372,7 @@ class _ShellScaffold extends ConsumerWidget {
         ),
         bottomNavigationBar: welcome
             ? null
-            : QuietTabBar(
-                selectedIndex: shell.currentIndex,
-                glide: _tabGlide,
-                onSelected: (i) =>
-                    shell.goBranch(i, initialLocation: i == shell.currentIndex),
-                onLog: (button) => showQuickLog(context, ref, button),
-                tabs: [
-                  for (final tab in _tabs)
-                    QuietTab(
-                      label: tab.label,
-                      icon: tab.icon,
-                      selectedIcon: tab.selectedIcon,
-                    ),
-                ],
-              ),
+            : BarSpot(stage: _barStage, child: bar()),
       ),
     );
   }
@@ -392,6 +398,7 @@ class _ClearFloatingBar extends StatelessWidget {
       ),
       child: UnderBar(
         top: media.size.height - media.padding.bottom + QuietTabBar.gap,
+        stage: _barStage,
         child: ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (rect) {

@@ -4,7 +4,8 @@ import 'dart:ui' as ui show Image;
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart'
+    show PaintingContext, PipelineOwner, RenderProxyBox, RenderRepaintBoundary;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
@@ -106,8 +107,18 @@ class LaunchOrigin {
 /// the top of the screen. A page closing into a card that reaches under the
 /// bar has to end up behind it too.
 class UnderBar extends InheritedWidget {
-  const UnderBar({super.key, required this.top, required super.child});
+  const UnderBar({
+    super.key,
+    required this.top,
+    required this.stage,
+    required super.child,
+  });
   final double top;
+  final BarStage stage;
+
+  /// The bar [context] is behind, if it is behind one.
+  static BarStage? stageOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<UnderBar>()?.stage;
 
   /// The glass over [rect], if [context] is behind the bar and reaches it.
   static double? over(BuildContext context, Rect rect) {
@@ -116,7 +127,76 @@ class UnderBar extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(UnderBar old) => old.top != top;
+  bool updateShouldNotify(UnderBar old) => old.top != top || old.stage != stage;
+}
+
+/// Lets the tab bar stay in front of a page that opens from a card behind it.
+/// Pages are drawn over the whole tab screen, bar included, so while one is
+/// moving it draws a double of the bar on top of itself, and the bar itself
+/// is not drawn.
+class BarStage extends ChangeNotifier {
+  /// The double, kept up to date by the tab screen; null while it has no bar.
+  Widget? copy;
+
+  final _doubles = <RenderBarSpot>[];
+
+  void _enter(RenderBarSpot spot) {
+    _doubles.add(spot);
+    notifyListeners();
+  }
+
+  void _leave(RenderBarSpot spot) {
+    _doubles.remove(spot);
+    notifyListeners();
+  }
+}
+
+/// Holds the tab bar, or its double. Only one of them is ever drawn: the
+/// newest double, or the bar when there is none.
+///
+/// Settled as they are painted, not built, so the two trade places within a
+/// frame. The bar keeps its room and its taps either way.
+class BarSpot extends SingleChildRenderObjectWidget {
+  const BarSpot({
+    super.key,
+    required this.stage,
+    this.isDouble = false,
+    required super.child,
+  });
+  final BarStage stage;
+  final bool isDouble;
+
+  @override
+  RenderBarSpot createRenderObject(BuildContext context) =>
+      RenderBarSpot(stage, isDouble);
+}
+
+class RenderBarSpot extends RenderProxyBox {
+  RenderBarSpot(this._stage, this.isDouble);
+  final BarStage _stage;
+  final bool isDouble;
+
+  /// Whether this is the one on screen.
+  bool get shown => _stage._doubles.lastOrNull == (isDouble ? this : null);
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _stage.addListener(markNeedsPaint);
+    if (isDouble) _stage._enter(this);
+  }
+
+  @override
+  void detach() {
+    _stage.removeListener(markNeedsPaint);
+    if (isDouble) _stage._leave(this);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (shown) super.paint(context, offset);
+  }
 }
 
 /// Marks a drawing that a card and the page it opens both show, at their own
@@ -164,6 +244,7 @@ class LaunchedCard {
       blank = _origin.blank ?? _origin.fill,
       bare = _origin.bare,
       barTop = UnderBar.over(_origin.context, rect),
+      stage = UnderBar.stageOf(_origin.context),
       part = SharedPart.rectIn(_origin.face.currentContext),
       image = _origin.capture() {
     // The tap itself can leave the card waiting for a repaint; take the
@@ -192,6 +273,9 @@ class LaunchedCard {
 
   /// Where the tab bar's glass starts, if the card reaches under it.
   double? barTop;
+
+  /// The tab bar the card is behind, which the page then passes behind too.
+  BarStage? stage;
   ui.Image? image;
 
   /// The card's [SharedPart], if it has one, from the card's own corner.
@@ -216,6 +300,7 @@ class LaunchedCard {
     blank = origin.blank ?? origin.fill;
     bare = origin.bare;
     barTop = UnderBar.over(origin.context, now);
+    stage ??= UnderBar.stageOf(origin.context);
     part = SharedPart.rectIn(origin.face.currentContext);
     final fresh = origin.capture();
     if (fresh == null) return;

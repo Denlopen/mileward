@@ -10,6 +10,7 @@ import 'package:mileward/features/health/cover_detail_screen.dart';
 import 'package:mileward/features/health/tyres_screen.dart';
 import 'package:mileward/widgets/bento.dart';
 import 'package:mileward/widgets/card_expand.dart';
+import 'package:mileward/widgets/quiet_tab_bar.dart';
 import 'package:mileward/widgets/spring_card.dart';
 
 import 'helpers.dart';
@@ -215,6 +216,60 @@ void main() {
       final seen = await closing(tester, (_) => 1800, tester.pageBack);
       expect(seen.toSet(), {1.0});
     });
+  });
+
+  testWidgets('the tab bar stays in front of a page as it opens and closes', (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    final spots = find.byType(BarSpot, skipOffstage: false);
+    List<RenderBarSpot> all() => [
+      for (final e in spots.evaluate()) e.renderObject! as RenderBarSpot,
+    ];
+    double topOf(RenderBarSpot spot) => tester
+        .getTopLeft(
+          find.descendant(
+            of: find.byElementPredicate((e) => e.renderObject == spot).first,
+            matching: find.byType(QuietTabBar),
+          ),
+        )
+        .dy;
+    final home = topOf(all().single);
+
+    /// Where the double is, frame by frame, until it is gone again.
+    Future<List<double>> watch() async {
+      final seen = <double>[];
+      for (var i = 0; i < 120; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        // Never two bars, and never none.
+        expect(all().where((s) => s.shown), hasLength(1), reason: 'frame $i');
+        final copy = all().where((s) => s.isDouble).firstOrNull;
+        if (copy == null) {
+          if (seen.isNotEmpty) break;
+          continue;
+        }
+        expect(copy.shown, isTrue);
+        seen.add(topOf(copy));
+      }
+      return seen;
+    }
+
+    await tester.tap(homeCard().first);
+    await tester.pump();
+    final down = await watch();
+    expect(down.first, closeTo(home, 4));
+    expect(down.last, closeTo(1800, 0.5), reason: 'off the screen');
+
+    await tester.pageBack();
+    final up = await watch();
+    expect(up.first, closeTo(1800, 12));
+    expect(up.last, closeTo(home, 0.5), reason: 'where the bar is');
+    for (var i = 1; i < up.length; i++) {
+      expect(up[i], lessThanOrEqualTo(up[i - 1] + 0.01), reason: 'frame $i');
+    }
+    expect(find.byType(InsuranceScreen), findsNothing);
+    expect(all().single.shown, isTrue);
+    await unmount(tester, db);
   });
 
   testWidgets('a landing page thins out over the cards around its own', (
