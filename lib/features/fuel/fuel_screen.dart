@@ -138,7 +138,12 @@ class FuelScreen extends ConsumerWidget {
           child: Column(
             children: [
               for (var i = 0; i < logs.length; i++)
-                _FillUpRow(log: logs[i], vehicleId: vehicle.id, divider: i > 0),
+                _FillUpRow(
+                  key: ValueKey(logs[i].id),
+                  log: logs[i],
+                  vehicleId: vehicle.id,
+                  divider: i > 0,
+                ),
             ],
           ),
         ),
@@ -281,6 +286,7 @@ class _MonthHeader extends StatelessWidget {
 
 class _FillUpRow extends StatelessWidget {
   const _FillUpRow({
+    super.key,
     required this.log,
     required this.vehicleId,
     required this.divider,

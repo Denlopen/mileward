@@ -358,6 +358,7 @@ class _CoverDetail extends StatelessWidget {
                 children: [
                   for (final (i, p) in past.indexed)
                     BentoListRow(
+                      key: ValueKey(p.route),
                       title: p.title,
                       subtitle: p.subtitle,
                       value: p.value,

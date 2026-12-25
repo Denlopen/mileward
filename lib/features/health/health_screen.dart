@@ -166,6 +166,7 @@ class HealthScreen extends ConsumerWidget {
             children: [
               for (var i = 0; i < past.length; i++)
                 BentoListRow(
+                  key: ValueKey(past[i].route),
                   title: past[i].title,
                   subtitle: past[i].subtitle,
                   value: past[i].value,
@@ -673,6 +674,7 @@ class _WarrantyCard extends StatelessWidget {
     final expired = isPast(w.expiryDate, now);
     final type = warrantyTypeLabel(w.warrantyType);
     return BentoListRow(
+      key: ValueKey(w.id),
       title: w.description ?? '$type warranty',
       subtitle: [
         if (w.description != null) type,

@@ -177,7 +177,9 @@ class ServiceScreen extends ConsumerWidget {
           child: Column(
             children: [
               for (var i = 0; i < visits.length; i++)
+                // By visit, not by place: a new date moves it.
                 _TimelineRow(
+                  key: ValueKey(visits[i].id),
                   visit: visits[i],
                   vehicleId: vehicle.id,
                   first: i == 0,
@@ -200,6 +202,7 @@ String _visitTitle(ServiceVisit e) => switch (e.type) {
 /// and what it cost.
 class _TimelineRow extends StatelessWidget {
   const _TimelineRow({
+    super.key,
     required this.visit,
     required this.vehicleId,
     required this.first,

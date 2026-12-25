@@ -200,6 +200,7 @@ class _TyresBody extends StatelessWidget {
                 children: [
                   for (final (i, t) in past.indexed)
                     BentoListRow(
+                      key: ValueKey(t.id),
                       title: [t.brand, ?t.model].join(' '),
                       subtitle: [
                         if (t.wheelPosition != null)

@@ -70,6 +70,55 @@ void main() {
     });
   }
 
+  testWidgets('changing the month takes the date along', (tester) async {
+    DateTime date = DateTime(2026, 3, 31);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(const Color(0xFF2F5F8F), Brightness.light),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => DateField(
+              label: 'Date',
+              value: date,
+              firstDate: DateTime(2026, 1, 15),
+              lastDate: DateTime(2026, 4, 20),
+              onChanged: (d) => setState(() => date = d),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> press(Finder f) async {
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    final back = find.byTooltip('Previous month');
+    final next = find.byTooltip('Next month');
+    await press(find.byType(DateField));
+    await press(back);
+    expect(find.text('Sat 28 Feb 2026'), findsOneWidget);
+    // Marked like a tapped day.
+    final scheme = Theme.of(tester.element(find.byType(CalendarDatePicker)))
+        .colorScheme;
+    expect(tester.widget<Text>(find.text('28')).style?.color, scheme.onPrimary);
+    // The short month doesn't cost the 31st.
+    await press(next);
+    // The field behind says the same.
+    expect(find.text('Tue 31 Mar 2026'), findsNWidgets(2));
+    // Never past the first or last day on offer.
+    await press(next);
+    expect(find.text('Mon 20 Apr 2026'), findsOneWidget);
+    await press(back);
+    await press(back);
+    await press(find.text('10'));
+    await press(back);
+    expect(find.text('Thu 15 Jan 2026'), findsOneWidget);
+    await press(next);
+    await press(find.text('Done'));
+    expect(date, DateTime(2026, 2, 10));
+  });
+
   testWidgets('an open calendar follows the phone into dark', (tester) async {
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     const seed = Color(0xFF2F5F8F);
