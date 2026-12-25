@@ -54,6 +54,8 @@ void main() {
       expect(validatePrice(c.edit(c.litre), c), isNull, reason: c.code);
     }
     expect(_ringgit.parse(_ringgit.editPrice(2.0512)), 2.0512);
+    expect(_ringgit.editPrice(2.1), '2.10');
+    expect(Currency.byCode('EUR')!.editPrice(1.659), '1.659');
   });
 
   test('a price from another currency looks wrong', () {

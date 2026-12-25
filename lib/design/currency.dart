@@ -74,7 +74,7 @@ class Currency {
       ? edit(v)
       : v
             .toStringAsFixed(4)
-            .replaceFirst(RegExp('(?<=\\.\\d{$decimals})0+\$'), '');
+            .replaceFirst(RegExp('(?<=\\.\\d{$decimals}\\d*)0+\$'), '');
 
   static final _grouped = RegExp(r'^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$');
   static final _plain = RegExp(r'^\d*\.?\d*$');
