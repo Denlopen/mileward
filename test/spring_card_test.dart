@@ -129,12 +129,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 8));
         if (picture.evaluate().isEmpty) continue;
         seen++;
-        final stack = tester.widget<Stack>(
-          find.ancestor(of: picture, matching: find.byType(Stack)).first,
+        final cover = tester.widget<ColoredBox>(
+          find.byKey(const ValueKey('cover')),
         );
-        final cover = (stack.children[1] as Positioned).child as IgnorePointer;
         // Glass, not the near-black ground a dark card lets through.
-        expect((cover.child! as ColoredBox).color, glass, reason: 'frame $i');
+        expect(cover.color, glass, reason: 'frame $i');
       }
     }
 
@@ -300,6 +299,92 @@ void main() {
     await unmount(tester, db);
   });
 
+  group('the card a page came out of', () {
+    RenderCardSpot spot(WidgetTester tester) => tester.renderObject(
+      find.ancestor(of: homeCard().first, matching: find.byType(CardSpot)),
+    );
+
+    testWidgets('is away until the page is back in it', (tester) async {
+      final db = await withPolicy(tester);
+      expect(spot(tester).empty, isFalse);
+      await tester.tap(homeCard().first);
+      await settle(tester);
+      expect(spot(tester).empty, isTrue, reason: 'open');
+
+      await tester.pageBack();
+      var frames = 0;
+      for (var i = 0; i < 90; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        final out = find.byType(LandingMelt).evaluate().isNotEmpty;
+        if (out) frames++;
+        // Never both, and never neither.
+        expect(spot(tester).empty, out, reason: 'frame $i');
+      }
+      expect(frames, greaterThan(10));
+      expect(spot(tester).empty, isFalse);
+      await unmount(tester, db);
+    });
+
+    testWidgets('comes back after a back swipe too', (tester) async {
+      final db = await withPolicy(tester);
+      await tester.tap(homeCard().first);
+      await settle(tester);
+      Map<String, dynamic> at(double progress) => {
+        'touchOffset': [5.0, 300.0],
+        'progress': progress,
+        'swipeEdge': 0,
+      };
+      await backGesture(tester, 'startBackGesture', at(0));
+      await backGesture(tester, 'updateBackGestureProgress', at(0.4));
+      await tester.pump();
+      expect(spot(tester).empty, isTrue, reason: 'held halfway');
+      await backGesture(tester, 'commitBackGesture');
+      await settle(tester);
+      expect(find.byType(InsuranceScreen), findsNothing);
+      expect(spot(tester).empty, isFalse);
+      await unmount(tester, db);
+    });
+
+    testWidgets('lands on the real ground, not a flat colour', (tester) async {
+      final db = await withPolicy(tester);
+      await tester.tap(homeCard().first);
+      await settle(tester);
+      double ground() => tester
+          .widget<Opacity>(
+            find
+                .descendant(
+                  of: find.byType(LandingMelt),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is Positioned && w.key == const ValueKey('page'),
+                  ),
+                )
+                .evaluate()
+                .map(
+                  (e) => find.descendant(
+                    of: find.byElementPredicate((x) => x == e),
+                    matching: find.byType(Opacity),
+                  ),
+                )
+                .single
+                .first,
+          )
+          .opacity;
+      expect(ground(), 1, reason: 'open');
+      await tester.pageBack();
+      final seen = <double>[];
+      for (var i = 0; i < 90; i++) {
+        if (find.byType(LandingMelt).evaluate().isEmpty) break;
+        seen.add(ground());
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(seen.last, lessThan(0.05));
+      for (var i = 1; i < seen.length; i++) {
+        expect(seen[i - 1] - seen[i], inInclusiveRange(-0.001, 0.35));
+      }
+      await unmount(tester, db);
+    });
+  });
+
   testWidgets('an emptied glass card stays glass in dark mode', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
@@ -339,11 +424,10 @@ void main() {
       );
       if (picture.evaluate().isEmpty) continue;
       seen++;
-      final stack = tester.widget<Stack>(
-        find.ancestor(of: picture, matching: find.byType(Stack)).first,
+      final cover = tester.widget<ColoredBox>(
+        find.byKey(const ValueKey('cover')),
       );
-      final cover = (stack.children[1] as Positioned).child as IgnorePointer;
-      expect((cover.child! as ColoredBox).color, glass, reason: 'frame $i');
+      expect(cover.color, glass, reason: 'frame $i');
     }
     expect(seen, greaterThan(3));
     await settle(tester);

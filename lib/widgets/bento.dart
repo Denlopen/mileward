@@ -266,9 +266,11 @@ class _TapCardState extends State<_TapCard>
         animation: _scale,
         builder: (context, card) =>
             Transform.scale(scale: _scale.value, child: card),
-        child: RepaintBoundary(
-          key: _face,
-          child: widget.section ? face : GlassRim(child: face),
+        child: CardSpot(
+          child: RepaintBoundary(
+            key: _face,
+            child: widget.section ? face : GlassRim(child: face),
+          ),
         ),
       ),
     );

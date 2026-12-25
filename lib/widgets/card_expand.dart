@@ -5,7 +5,12 @@ import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart'
-    show PaintingContext, PipelineOwner, RenderProxyBox, RenderRepaintBoundary;
+    show
+        OpacityLayer,
+        PaintingContext,
+        PipelineOwner,
+        RenderProxyBox,
+        RenderRepaintBoundary;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
@@ -199,6 +204,90 @@ class RenderBarSpot extends RenderProxyBox {
   }
 }
 
+/// Sits right around the [RepaintBoundary] that draws a card, and stops
+/// showing it while a page that grew out of it is out: the page has taken the
+/// card with it. The card keeps its room, and its picture can still be taken.
+class CardSpot extends SingleChildRenderObjectWidget {
+  const CardSpot({super.key, required super.child});
+
+  @override
+  RenderCardSpot createRenderObject(BuildContext context) => RenderCardSpot();
+}
+
+class RenderCardSpot extends RenderProxyBox {
+  final _lifts = <RenderCardLift>{};
+
+  /// Whether a page has the card.
+  bool get empty => _lifts.isNotEmpty;
+
+  void _lift(RenderCardLift by) {
+    if (_lifts.add(by) && _lifts.length == 1 && attached) markNeedsPaint();
+  }
+
+  void _drop(RenderCardLift by) {
+    if (_lifts.remove(by) && _lifts.isEmpty && attached) markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (!empty) {
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
+    // See-through rather than left out: a card that isn't painted at all
+    // misses its repaints, and its next picture would be an old one.
+    layer = context.pushOpacity(
+      offset,
+      0,
+      super.paint,
+      oldLayer: layer as OpacityLayer?,
+    );
+  }
+}
+
+/// Keeps the card at [spot] lifted out of its place for as long as this is on
+/// screen. Settled by coming and going, not by a build, so the card is back
+/// in the very frame the page is taken away.
+class CardLift extends SingleChildRenderObjectWidget {
+  const CardLift({super.key, required this.spot, required super.child});
+  final RenderCardSpot? spot;
+
+  @override
+  RenderCardLift createRenderObject(BuildContext context) =>
+      RenderCardLift(spot);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderCardLift renderObject) =>
+      renderObject.spot = spot;
+}
+
+class RenderCardLift extends RenderProxyBox {
+  RenderCardLift(this._spot);
+
+  RenderCardSpot? _spot;
+  set spot(RenderCardSpot? to) {
+    if (to == _spot) return;
+    if (attached) {
+      _spot?._drop(this);
+      to?._lift(this);
+    }
+    _spot = to;
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _spot?._lift(this);
+  }
+
+  @override
+  void detach() {
+    _spot?._drop(this);
+    super.detach();
+  }
+}
+
 /// Marks a drawing that a card and the page it opens both show, at their own
 /// size and place. The transition keeps the two on top of each other, so it
 /// reads as one thing growing instead of two crossing. One per card and page.
@@ -246,6 +335,7 @@ class LaunchedCard {
       barTop = UnderBar.over(_origin.context, rect),
       stage = UnderBar.stageOf(_origin.context),
       part = SharedPart.rectIn(_origin.face.currentContext),
+      _spot = _spotOf(_origin),
       image = _origin.capture() {
     // The tap itself can leave the card waiting for a repaint; take the
     // picture right after that frame instead.
@@ -285,6 +375,18 @@ class LaunchedCard {
   /// page then fades as it shrinks instead of landing.
   bool gone = false;
 
+  /// The card's place, once the page can stand in for the card. A [bare]
+  /// button stays: the page has no picture of it to show.
+  RenderCardSpot? get spot => image == null || bare || gone ? null : _spot;
+
+  // Looked up while the card is sure to be there: a row's sheet closes under
+  // the page it opened.
+  RenderCardSpot? _spot;
+  static RenderCardSpot? _spotOf(LaunchOrigin origin) => origin
+      .face
+      .currentContext
+      ?.findAncestorRenderObjectOfType<RenderCardSpot>();
+
   void refresh() {
     final (origin, now) = switch (_origin.measure()) {
       final r? => (_origin, r),
@@ -294,6 +396,7 @@ class LaunchedCard {
       gone = true;
       return;
     }
+    _spot = _spotOf(origin);
     rect = now;
     radius = origin.radius;
     fill = origin.fill;
@@ -341,16 +444,18 @@ class _LaunchSourceState extends State<LaunchSource> {
   final _face = GlobalKey();
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    key: _face,
-    child: widget.builder(
-      context,
-      LaunchOrigin(
-        context: this.context,
-        face: _face,
-        radius: widget.radius,
-        fill: widget.fill,
-        bare: widget.bare,
+  Widget build(BuildContext context) => CardSpot(
+    child: RepaintBoundary(
+      key: _face,
+      child: widget.builder(
+        context,
+        LaunchOrigin(
+          context: this.context,
+          face: _face,
+          radius: widget.radius,
+          fill: widget.fill,
+          bare: widget.bare,
+        ),
       ),
     ),
   );

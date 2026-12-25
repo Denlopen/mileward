@@ -99,10 +99,10 @@ void main() {
     await tester.pump();
     await tester.pump();
     final face = find.byType(RawImage);
-    expect(face, findsOneWidget);
+    expect(face, findsWidgets);
     // The card is still pressed in a little (0.96 at most).
-    expect(tester.getCenter(face).dx, closeTo(before.center.dx, 2));
-    expect(tester.getCenter(face).dy, closeTo(before.center.dy, 2));
+    expect(tester.getCenter(face.first).dx, closeTo(before.center.dx, 2));
+    expect(tester.getCenter(face.first).dy, closeTo(before.center.dy, 2));
 
     // Open: only the page is left.
     await settle(tester);
@@ -154,7 +154,8 @@ void main() {
                 of: find.byType(MoreScreen),
                 matching: find.byType(Opacity),
               )
-              .first,
+              // The nearest one thins the page over a card, not a button.
+              .at(1),
         )
         .opacity;
     expect(shown(), 1);
@@ -275,10 +276,11 @@ void main() {
         of: find.byType(FuelScreen),
         matching: find.byType(Opacity),
       );
-      expect(tester.widget<Opacity>(page.first).opacity, 0);
+      // The nearest one thins the page as it lands.
+      expect(tester.widget<Opacity>(page.at(1)).opacity, 0);
     }
     await tester.pump(const Duration(milliseconds: 16));
-    expect(find.byType(RawImage), findsOneWidget);
+    expect(find.byType(RawImage), findsWidgets);
     await tester.pump(const Duration(milliseconds: 104));
     expect(
       ModalRoute.of(tester.element(find.byType(FuelScreen))),

@@ -83,7 +83,8 @@ void main() {
     void together() {
       final route = ModalRoute.of(tester.element(find.byType(TyresScreen)));
       final card = (route! as SpringCardRoute).card;
-      final face = tester.getRect(picture);
+      // As it lands the picture is there twice, in the same place.
+      final face = tester.getRect(picture.first);
       final zoom = face.width / card.rect.width;
       final onCard =
           face.topLeft + card.part!.topLeft * zoom & card.part!.size * zoom;
