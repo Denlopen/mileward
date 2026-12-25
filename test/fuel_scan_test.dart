@@ -125,7 +125,7 @@ void main() {
     expect(fieldText(tester, 'Litres'), '24.39');
     expect(fieldText(tester, 'Price per litre'), '2.05');
     expect(fieldText(tester, 'Station (optional)'), 'Petronas');
-    expect(find.text('Total: RM 50.00'), findsOneWidget);
+    expect(fieldText(tester, 'Total paid'), '50.00');
     expect(
       onForm(
         'Filled date, litres, price and station from the receipt. Check '

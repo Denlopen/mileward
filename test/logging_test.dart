@@ -34,14 +34,6 @@ void main() {
     expect(await _all(t, db.select(db.fuelLogs).get), hasLength(1));
   });
 
-  _logTest('the fill-up total follows what is typed', (t, db, v) async {
-    await _open(t, 'Fill-up');
-    await t.enterText(_field('Litres'), '30');
-    await t.enterText(_field('Price per litre'), '2.05');
-    await t.pump();
-    expect(find.text('Total: RM 61.50'), findsOneWidget);
-  });
-
   Future<void> fill(AppDatabase db, int v, DateTime day, double price) =>
       db.insertFuelLog(
         FuelLogsCompanion.insert(
@@ -53,8 +45,63 @@ void main() {
           totalCost: 30 * price,
         ),
       );
-  String priceShown(WidgetTester t) =>
-      t.widget<TextFormField>(_field('Price per litre')).controller!.text;
+  String shown(WidgetTester t, String label) =>
+      t.widget<TextFormField>(_field(label)).controller!.text;
+
+  _logTest('the fill-up total follows what is typed', (t, db, v) async {
+    await _open(t, 'Fill-up');
+    await t.enterText(_field('Litres'), '30');
+    await t.enterText(_field('Price per litre'), '2.05');
+    await t.pump();
+    expect(shown(t, 'Total paid'), '61.50');
+  });
+
+  _logTest(
+    'with only the total known, the litres are worked out',
+    before: (db, v) => fill(db, v, DateTime(2026, 5, 2), 1.99),
+    (t, db, v) async {
+      await _open(t, 'Fill-up');
+      await t.enterText(_field('Odometer'), '48900');
+      await t.enterText(_field('Total paid'), '38.43');
+      await t.pump();
+      expect(shown(t, 'Litres'), '19.31');
+      expect(find.text('From the total'), findsOneWidget);
+
+      // A new price changes the litres, not what was paid.
+      await t.enterText(_field('Price per litre'), '2.05');
+      await t.pump();
+      expect(shown(t, 'Litres'), '18.75');
+      expect(shown(t, 'Total paid'), '38.43');
+      await t.enterText(_field('Price per litre'), '1.99');
+      await _save(t, 'Add fill-up');
+      final saved = (await _all(t, db.select(db.fuelLogs).get)).last;
+      expect((saved.liters, saved.pricePerLiter), (19.31, 1.99));
+      // As typed, not 19.31 x 1.99 = 38.4269.
+      expect(saved.totalCost, 38.43);
+
+      // Saving an edit that leaves the amounts alone keeps it.
+      await _edit(t, 'fuel', saved.id, v);
+      expect(shown(t, 'Total paid'), '38.43');
+      await _save(t, 'Save changes');
+      expect((await _all(t, db.select(db.fuelLogs).get)).last.totalCost, 38.43);
+    },
+  );
+
+  _logTest('typing the litres takes over from a typed total', (t, db, v) async {
+    await _open(t, 'Fill-up');
+    // Before the price: the litres wait for it.
+    await t.enterText(_field('Total paid'), '20');
+    await t.pump();
+    expect(shown(t, 'Litres'), isEmpty);
+    await t.enterText(_field('Price per litre'), '2.00');
+    await t.pump();
+    expect(shown(t, 'Litres'), '10.00');
+    await t.enterText(_field('Litres'), '15');
+    await t.pump();
+    expect(shown(t, 'Total paid'), '30.00');
+  });
+
+  String priceShown(WidgetTester t) => shown(t, 'Price per litre');
 
   _logTest(
     'a new fill-up starts with the last price, and typing replaces it',
@@ -104,7 +151,7 @@ void main() {
       await t.enterText(_field('Litres'), '20');
       await t.enterText(_field('Price per litre'), '10.000');
       await t.pump();
-      expect(find.text('Total: Rp 200.000'), findsOneWidget);
+      expect(shown(t, 'Total paid'), '200000');
       await _save(t, 'Add fill-up');
       final saved = (await _all(t, db.select(db.fuelLogs).get)).last;
       expect((saved.pricePerLiter, saved.totalCost), (10000, 200000));
@@ -124,7 +171,7 @@ void main() {
   _logTest('a first fill-up has no price to start with', (t, db, v) async {
     await _open(t, 'Fill-up');
     expect(priceShown(t), isEmpty);
-    expect(find.text('Cost per litre at pump'), findsOneWidget);
+    expect(find.text('What you pay per litre'), findsOneWidget);
   });
 
   _logTest('a battery capacity must be a whole number', (t, db, v) async {

@@ -16,6 +16,7 @@ import '../../widgets/form_group.dart';
 import '../../theme.dart';
 import '../../design/currency.dart';
 import '../more/currency.dart';
+import '../service/service_form_logic.dart' show validateCost;
 import '../../widgets/glass_sheet.dart';
 import '../../widgets/grouped.dart';
 
@@ -37,6 +38,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
   final _odometer = TextEditingController();
   final _liters = TextEditingController();
   final _price = TextEditingController();
+  final _total = TextEditingController();
   final _station = TextEditingController();
   final _notes = TextEditingController();
 
@@ -48,6 +50,13 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
   /// The price of the last fill-up, which a new one starts with.
   String? _carried;
   bool _carriedTapped = false;
+
+  /// Whether the total was typed in, so the litres follow it. Otherwise the
+  /// total follows the litres.
+  bool _fromTotal = false;
+
+  /// The exact total as typed or saved; null when it is litres x price.
+  double? _paid;
 
   /// The price as it was when editing started.
   String? _priceBefore;
@@ -78,10 +87,44 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     if (!mounted || last == null || _price.text.isNotEmpty) return;
     // Logged before the currency was changed: no use here.
     if (_money.checkLitre(last.pricePerLiter) != null) return;
-    setState(
-      () => _carried = _price.text = _money.editPrice(last.pricePerLiter),
-    );
+    setState(() {
+      _carried = _price.text = _money.editPrice(last.pricePerLiter);
+      _workOut();
+    });
   }
+
+  /// Fills in whichever of litres and total wasn't typed.
+  void _workOut() {
+    final price = _money.parse(_price.text);
+    final known = price != null && price > 0;
+    if (_fromTotal) {
+      _paid = validateCost(_total.text, _money) == null
+          ? _money.parse(_total.text)
+          : null;
+      _liters.text = known && _paid != null
+          ? (_paid! / price).toStringAsFixed(2)
+          : '';
+    } else {
+      _paid = null;
+      final liters = double.tryParse(_liters.text.trim());
+      final total = known && liters != null ? liters * price : null;
+      _total.text = total == null
+          ? ''
+          : _money.edit(_money.whole ? total.roundToDouble() : total);
+    }
+  }
+
+  void _typedLiters(String _) => setState(() {
+    _fromTotal = false;
+    _workOut();
+  });
+
+  void _typedTotal(String raw) => setState(() {
+    _fromTotal = true;
+    _workOut();
+    // Emptied again: back to the total following the litres.
+    if (raw.trim().isEmpty) _fromTotal = false;
+  });
 
   /// The first tap takes the whole carried price, so typing replaces it. The
   /// next one places the cursor as usual.
@@ -109,6 +152,8 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
       _liters.text = _original!.liters.toStringAsFixed(2);
       _priceBefore = _money.editPrice(_original!.pricePerLiter);
       _price.text = _priceBefore!;
+      _paid = _original!.totalCost;
+      _total.text = _money.edit(_paid!);
       _station.text = _original!.station ?? '';
       _notes.text = _original!.notes ?? '';
     }
@@ -120,6 +165,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     _odometer.dispose();
     _liters.dispose();
     _price.dispose();
+    _total.dispose();
     _station.dispose();
     _notes.dispose();
     super.dispose();
@@ -135,7 +181,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     final km = parseOdometer(_odometer.text);
     final liters = double.parse(_liters.text.trim());
     final price = _money.parse(_price.text)!;
-    final totalCost = liters * price;
+    final totalCost = _paid ?? liters * price;
     setState(() => _saving = true);
 
     final same = _original?.odometerKm == km && _original?.date == date;
@@ -198,8 +244,6 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final gate = formGate(
       loading: _loading,
       missing: _editing && _original == null,
@@ -260,13 +304,16 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                       decoration: fieldDeco(
                         'Litres',
                         suffix: 'L',
-                        helper: 'Amount pumped',
+                        helper: _fromTotal && _liters.text.isNotEmpty
+                            ? 'From the total'
+                            : 'Amount pumped',
                       ),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
                       textInputAction: TextInputAction.next,
                       validator: validateLiters,
+                      onChanged: _typedLiters,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -281,7 +328,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                           suffix: _money.symbol,
                           helper: _carried != null && _price.text == _carried
                               ? 'Same as last time'
-                              : 'Cost per litre at pump',
+                              : 'What you pay per litre',
                         ),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
@@ -289,27 +336,27 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                         textInputAction: TextInputAction.next,
                         validator: _checkPrice,
                         onTap: _tapPrice,
+                        onChanged: (_) => setState(_workOut),
                       ),
                     ),
                   ),
                 ],
               ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    // Follows the two fields above as they are typed in.
-                    child: ListenableBuilder(
-                      listenable: Listenable.merge([_liters, _price]),
-                      builder: (context, _) => Text(
-                        'Total: $totalCostDisplay',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: scheme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              TextFormField(
+                controller: _total,
+                decoration: fieldDeco(
+                  'Total paid',
+                  suffix: _money.symbol,
+                  helper: "Don't know the litres? Type this instead",
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textInputAction: TextInputAction.next,
+                // Worked out rather than typed: nothing to correct here.
+                validator: (raw) =>
+                    _fromTotal ? validateCost(raw, _money) : null,
+                onChanged: _typedTotal,
               ),
             ],
           ),
@@ -352,12 +399,6 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
         ],
       ),
     );
-  }
-
-  String get totalCostDisplay {
-    final liters = double.tryParse(_liters.text.trim());
-    final price = _money.parse(_price.text);
-    return _money.text(liters != null && price != null ? liters * price : 0);
   }
 
   bool _scanning = false;
@@ -426,6 +467,8 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
       _station.text = r.station!;
       filled.add('station');
     }
+    if (r.liters != null) _fromTotal = false;
+    if (r.liters != null || r.pricePerLiter != null) _workOut();
     setState(() {});
 
     if (filled.isEmpty) {
