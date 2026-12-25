@@ -376,8 +376,9 @@ class _ShellScaffold extends ConsumerWidget {
 /// view padding doesn't, and nested Scaffolds place their floating buttons by
 /// view padding. Lift it so those buttons sit above the bar.
 ///
-/// Also fades the page out just above the bar. Fading the page itself, not
-/// painting over it, leaves the wash whole.
+/// Also fades the page out from the top of the glass to its foot, so it shows
+/// through the bar but leaves no words around the gesture handle. Fading the
+/// page itself, not painting over it, leaves the wash whole.
 class _ClearFloatingBar extends StatelessWidget {
   const _ClearFloatingBar({required this.child});
   final Widget child;
@@ -392,7 +393,7 @@ class _ClearFloatingBar extends StatelessWidget {
       child: ShaderMask(
         blendMode: BlendMode.dstIn,
         shaderCallback: (rect) {
-          final glass = rect.bottom - media.padding.bottom + QuietTabBar.fade;
+          final glass = rect.bottom - media.padding.bottom + QuietTabBar.gap;
           return LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -400,9 +401,9 @@ class _ClearFloatingBar extends StatelessWidget {
           ).createShader(
             Rect.fromLTRB(
               rect.left,
-              glass - QuietTabBar.fade,
-              rect.right,
               glass,
+              rect.right,
+              glass + QuietTabBar.height,
             ),
           );
         },

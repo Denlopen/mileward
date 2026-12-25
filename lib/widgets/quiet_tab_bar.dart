@@ -8,6 +8,7 @@ import '../features/tour/tour.dart';
 import '../theme.dart';
 import 'bento.dart';
 import 'card_expand.dart';
+import 'glass_dialog.dart' show glassBlur;
 
 /// One tab in a [QuietTabBar].
 class QuietTab {
@@ -50,11 +51,10 @@ class QuietTabBar extends StatelessWidget {
   /// out of it.
   final ValueChanged<LaunchOrigin> onLog;
 
-  static const _height = 56.0;
+  static const height = 56.0;
 
-  /// Room above the glass where the page fades out. The shell does the
-  /// fading, so only the wash is ever behind the bar, as behind a card.
-  static const fade = 28.0;
+  /// Clear room above the glass, so the end of a page doesn't touch it.
+  static const gap = 16.0;
 
   @override
   Widget build(BuildContext context) {
@@ -63,73 +63,74 @@ class QuietTabBar extends StatelessWidget {
     // Clear of the phone's gesture handle, not resting on it.
     final bottom = math.max(MediaQuery.viewPaddingOf(context).bottom + 8, 20.0);
     const shape = RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.all(Radius.circular(_height / 2)),
+      borderRadius: BorderRadius.all(Radius.circular(height / 2)),
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, fade, 20, bottom),
+      padding: EdgeInsets.fromLTRB(20, gap, 20, bottom),
       child: TourSpot(
         TourStop.log,
-        child: SizedBox(
-          height: _height,
-          child: Row(
-            children: [
-              Expanded(
-                child: GlassRim(
-                  radius: _height / 2,
-                  child: Material(
-                    color: glass,
-                    shape: shape,
-                    clipBehavior: Clip.antiAlias,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < tabs.length; i++)
-                            Expanded(
-                              child: _TabButton(
-                                tab: tabs[i],
-                                selected: i == selectedIndex,
-                                glide: glide,
-                                index: i,
-                                count: tabs.length,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  onSelected(i);
-                                },
+        // One blur pass for both pieces of glass.
+        child: BackdropGroup(
+          child: SizedBox(
+            height: height,
+            child: Row(
+              children: [
+                Expanded(
+                  child: _BarGlass(
+                    child: Material(
+                      color: glass,
+                      shape: shape,
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < tabs.length; i++)
+                              Expanded(
+                                child: _TabButton(
+                                  tab: tabs[i],
+                                  selected: i == selectedIndex,
+                                  glide: glide,
+                                  index: i,
+                                  count: tabs.length,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    onSelected(i);
+                                  },
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Tooltip(
-                message: 'Log',
-                child: Semantics(
-                  button: true,
-                  label: 'Log a fill-up, service or record',
-                  excludeSemantics: true,
-                  child: LaunchSource(
-                    radius: _height / 2,
-                    fill: solidGlass(context),
-                    builder: (context, origin) => GlassRim(
-                      radius: _height / 2,
-                      child: Material(
-                        color: glass,
-                        shape: shape,
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => onLog(origin),
-                          child: SizedBox.square(
-                            dimension: _height,
-                            child: Icon(
-                              Icons.add_rounded,
-                              size: 26,
-                              color: scheme.onSurface,
+                const SizedBox(width: 10),
+                Tooltip(
+                  message: 'Log',
+                  child: Semantics(
+                    button: true,
+                    label: 'Log a fill-up, service or record',
+                    excludeSemantics: true,
+                    child: LaunchSource(
+                      radius: height / 2,
+                      fill: solidGlass(context),
+                      builder: (context, origin) => _BarGlass(
+                        child: Material(
+                          color: glass,
+                          shape: shape,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => onLog(origin),
+                            child: SizedBox.square(
+                              dimension: height,
+                              child: Icon(
+                                Icons.add_rounded,
+                                size: 26,
+                                color: scheme.onSurface,
+                              ),
                             ),
                           ),
                         ),
@@ -137,13 +138,47 @@ class QuietTabBar extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The cards' glass, but with the page passing behind it: blurred, less than
+/// under a drawer, so shapes and colours still show as they go by.
+class _BarGlass extends StatelessWidget {
+  const _BarGlass({required this.child});
+  final Widget child;
+
+  static const _radius = QuietTabBar.height / 2;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    // White glass over a white card has no edge of its own. Outside only, or
+    // it would grey the glass.
+    decoration: const ShapeDecoration(
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.all(Radius.circular(_radius)),
+      ),
+      shadows: [
+        BoxShadow(
+          color: Color(0x1A000000),
+          blurRadius: 14,
+          blurStyle: BlurStyle.outer,
+        ),
+      ],
+    ),
+    child: GlassRim(
+      radius: _radius,
+      child: ClipRSuperellipse(
+        borderRadius: const BorderRadius.all(Radius.circular(_radius)),
+        child: BackdropFilter.grouped(filter: glassBlur(1, 12), child: child),
+      ),
+    ),
+  );
 }
 
 class _TabButton extends StatelessWidget {

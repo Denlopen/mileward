@@ -169,7 +169,7 @@ class _TabHintViewState extends ConsumerState<TabHintView> {
           20,
           math.max(
             0,
-            MediaQuery.paddingOf(context).bottom - QuietTabBar.fade + 12,
+            MediaQuery.paddingOf(context).bottom - QuietTabBar.gap + 12,
           ),
         ),
         child: TweenAnimationBuilder<double>(

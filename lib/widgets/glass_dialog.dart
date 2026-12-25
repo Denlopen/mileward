@@ -102,8 +102,8 @@ Color glassBarrier(BuildContext context) => Colors.black.withValues(
 
 /// What shows through glass that lies over a page: blurred until no text can
 /// be made out, with its colours lifted, as they grey out under a white
-/// face. [t] brings it in, 0 to 1.
-ui.ImageFilter glassBlur([double t = 1]) {
+/// face. [t] brings it in, 0 to 1; [sigma] is how far it spreads.
+ui.ImageFilter glassBlur([double t = 1, double sigma = 28]) {
   final s = 1 + 0.8 * t;
   // Saturation, on the usual weights for how bright each colour looks.
   final r = 0.213 * (1 - s), g = 0.715 * (1 - s), b = 0.072 * (1 - s);
@@ -114,7 +114,7 @@ ui.ImageFilter glassBlur([double t = 1]) {
       ...[r, g, b + s, 0, 0],
       ...[0, 0, 0, 1, 0],
     ]),
-    inner: ui.ImageFilter.blur(sigmaX: 28 * t, sigmaY: 28 * t),
+    inner: ui.ImageFilter.blur(sigmaX: sigma * t, sigmaY: sigma * t),
   );
 }
 

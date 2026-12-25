@@ -39,6 +39,14 @@ void main() {
     final glass = MilewardColors.of(tester.element(find.byType(QuietTabBar)))
         .glass;
     expect(faces.map((m) => m.color), [glass, glass]);
+    // The page passes behind both, so both blur it.
+    expect(
+      find.descendant(
+        of: find.byType(QuietTabBar),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsNWidgets(2),
+    );
   });
 
   testWidgets('a drawer is one sheet of the cards\' glass', (tester) async {
