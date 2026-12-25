@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mileward/data/database.dart';
+import 'package:mileward/features/more/units.dart';
+import 'package:mileward/design/units.dart';
 import 'package:mileward/data/providers.dart';
 import 'package:mileward/features/fuel/fuel_form_screen.dart';
 import 'package:mileward/features/fuel/receipt_scanner.dart';
@@ -175,6 +177,34 @@ void main() {
     await scanFromPhotos(tester);
     expect(fieldText(tester, 'Litres'), '15.08');
     expect(fieldText(tester, 'Total paid'), '30.00');
+    await unmount(tester, db);
+  });
+
+  testWidgets('a receipt in gallons fits either choice of units', (
+    tester,
+  ) async {
+    const receipt = 'GALLONS 10.000\nPRICE/GAL 3.199\nTOTAL 31.99';
+    final db = AppDatabase(NativeDatabase.memory());
+    await addHatch(tester, db);
+    await pumpWithScanner(tester, db, FakeScanner(receipt));
+    await openNewFillUp(tester);
+    await scanFromPhotos(tester);
+    expect(fieldText(tester, 'Litres'), '37.854');
+    expect(fieldText(tester, 'Price per litre'), '0.845');
+    expect(fieldText(tester, 'Total paid'), '31.99');
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
+        .read(unitsChoiceProvider.notifier)
+        .choose(Units.us);
+    await settle(tester);
+    await openNewFillUp(tester);
+    await scanFromPhotos(tester);
+    expect(fieldText(tester, 'Gallons'), '10.00');
+    expect(fieldText(tester, 'Price per gallon'), '3.199');
+    expect(fieldText(tester, 'Total paid'), '31.99');
+    expect(find.textContaining('gallons, price'), findsWidgets);
     await unmount(tester, db);
   });
 

@@ -12,6 +12,7 @@
 library;
 
 import '../../design/currency.dart';
+import '../../design/units.dart';
 
 class FuelReceipt {
   const FuelReceipt({
@@ -127,6 +128,11 @@ final _totalWord = RegExp(r'\b(TOTAL|AMOUNT|AMT|JUMLAH|NETT|SALE)\b');
 final _notTotal = RegExp(
   r'\b(SUB\s*TOTAL|CHANGE|BAKI|TAX|SST|GST|ROUNDING|CASH|TENDER|POINTS?|'
   r'MESRA|BONUSLINK|BALANCE|TUNAI|KEMBALI(AN)?|BAYAR)\b',
+);
+
+/// "GALLONS 10.123", "10.123 GAL", "$3.199/GAL", "PRICE/G".
+final _gallons = RegExp(
+  r'(/\s*)G(?:AL(?:LON)?S?)?\b|(?<![A-Z])GAL(?:LON)?S?\b|(?<=\.\d{3}\s?)G\b',
 );
 
 /// A number whose decimal point came out with spaces or a comma: "39 .. 20",
@@ -271,7 +277,6 @@ FuelReceipt parseFuelReceipt(
   DateTime? now,
   Currency money = Currency.ringgit,
 }) {
-  final priceRange = (money.litre * 0.25, money.litre * 10);
   final totalRange = (money.litre * 0.5, money.litre * 1000);
   final today = now ?? DateTime.now();
   // As printed, for the date; [lines] has its decimal points tidied.
@@ -282,10 +287,25 @@ FuelReceipt parseFuelReceipt(
         _fixDigits(_fixDigits(l.trim()).toUpperCase())
             .replaceAllMapped(_poundForL, (m) => 'L @'),
   ];
-  final lines = money.whole
+  // Read in the unit it is printed in, then turned into litres at the end.
+  final gallons = printed.any(_gallons.hasMatch);
+  final size = gallons ? kLitresPerUsGallon : 1.0;
+  final volumeRange = (_litersRange.$1 / size, _litersRange.$2 / size);
+  final unitPrice = money.litre * size;
+  final priceRange = (unitPrice * 0.25, unitPrice * 10);
+  final named = !gallons
       ? printed
       : [
           for (final l in printed)
+            l.replaceAllMapped(
+              _gallons,
+              (m) => m[1] == null ? ' LITRES' : '/L',
+            ),
+        ];
+  final lines = money.whole
+      ? named
+      : [
+          for (final l in named)
             l
                 .replaceAllMapped(_loosePoint, (m) => '${m[1]}.${m[2]}')
                 .replaceAll(_looseLtr, 'LTR'),
@@ -301,6 +321,7 @@ FuelReceipt parseFuelReceipt(
     );
   }
 
+  // In gallons on a receipt in gallons.
   double? liters;
   double? price;
   final totals = <double>[];
@@ -319,9 +340,9 @@ FuelReceipt parseFuelReceipt(
     final suffix = _litersSuffix.firstMatch(decimals);
     if (liters == null && suffix != null) {
       final v = double.parse(suffix.group(1)!);
-      if (_inRange(v, _litersRange)) liters = v;
+      if (_inRange(v, volumeRange)) liters = v;
     } else if (liters == null && !forMoney && _litersWord.hasMatch(line)) {
-      final v = nums.where((n) => _inRange(n, _litersRange)).firstOrNull;
+      final v = nums.where((n) => _inRange(n, volumeRange)).firstOrNull;
       if (v != null) liters = v;
     }
 
@@ -352,7 +373,7 @@ FuelReceipt parseFuelReceipt(
       liters != null &&
       price != null &&
       (liters * price - t).abs() <=
-          (t * 0.01).clamp(money.litre * 0.03, money.litre * 0.5);
+          (t * 0.01).clamp(unitPrice * 0.03, unitPrice * 0.5);
   if (totals.isNotEmpty) {
     total =
         totals.where(agrees).firstOrNull ??
@@ -363,7 +384,7 @@ FuelReceipt parseFuelReceipt(
   double round(double v, int places) => double.parse(v.toStringAsFixed(places));
   if (liters == null && price != null && total != null) {
     final v = round(total / price, 2);
-    if (_inRange(v, _litersRange)) liters = v;
+    if (_inRange(v, volumeRange)) liters = v;
   } else if (price == null && liters != null && total != null) {
     final v = round(total / liters, money.decimals);
     if (_inRange(v, priceRange)) price = v;
@@ -376,8 +397,7 @@ FuelReceipt parseFuelReceipt(
   // number is wrong, so leave litres and price for the user to type.
   if (liters != null && price != null && total != null && !agrees(total)) {
     final fromTotal = round(total / price, 2);
-    if (_inRange(fromTotal, _litersRange) &&
-        _oneDigitApart(liters, fromTotal)) {
+    if (_inRange(fromTotal, volumeRange) && _oneDigitApart(liters, fromTotal)) {
       liters = fromTotal;
     } else {
       liters = price = null;
@@ -385,10 +405,11 @@ FuelReceipt parseFuelReceipt(
   }
 
   return FuelReceipt(
-    liters: liters,
-    pricePerLiter: price,
+    liters: liters == null ? null : liters * size,
+    pricePerLiter: price == null ? null : price / size,
     total: total,
-    date: _date(printed, today),
+    // American receipts put the month first.
+    date: _date(printed, today, monthFirst: gallons && money.code == 'USD'),
     station: _station(lines),
   );
 }
@@ -412,7 +433,7 @@ String? _station(List<String> lines) {
   return null;
 }
 
-DateTime? _date(List<String> lines, DateTime today) {
+DateTime? _date(List<String> lines, DateTime today, {bool monthFirst = false}) {
   DateTime? valid(int y, int m, int d) {
     if (y < 100) y += 2000;
     if (m < 1 || m > 12 || d < 1 || d > 31) return null;
@@ -424,7 +445,7 @@ DateTime? _date(List<String> lines, DateTime today) {
   }
 
   final ymd = RegExp(r'\b(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b');
-  // Day first, as printed in Malaysia.
+  // Day first, as in most of the world, unless [monthFirst].
   final dmy = RegExp(r'\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b');
   final dMonY = RegExp(
     r'\b(\d{1,2})[\s/-]?([A-Z0][A-Z]{2})[A-Z]*[\s/-]?(\d{4}|\d{2})\b',
@@ -440,11 +461,9 @@ DateTime? _date(List<String> lines, DateTime today) {
       if (d != null) return d;
     }
     for (final m in dmy.allMatches(line)) {
-      final d = valid(
-        int.parse(m.group(3)!),
-        int.parse(m.group(2)!),
-        int.parse(m.group(1)!),
-      );
+      final y = int.parse(m.group(3)!);
+      final a = int.parse(m.group(1)!), b = int.parse(m.group(2)!);
+      final d = monthFirst ? valid(y, a, b) : valid(y, b, a);
       if (d != null) return d;
     }
     for (final m in dMonY.allMatches(line)) {

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mileward/design/currency.dart';
 import 'package:mileward/features/fuel/receipt_parser.dart';
 
 // Synthetic receipts in the layouts Malaysian pump printers use. Not real
@@ -343,6 +344,37 @@ Market Price           RM2, 600/L
 subsidy Prica           RM1.990/L
 ''', now: now);
       expect((s.liters, s.pricePerLiter, s.total), (15.080, 1.99, 30.00));
+    });
+  });
+
+  group('a receipt in gallons is turned into litres', () {
+    final dollars = Currency.byCode('USD')!;
+    for (final (name, text) in [
+      ('labels', 'GALLONS 10.000\nPRICE/GAL \$3.199\nFUEL TOTAL \$31.99'),
+      ('one line', '10.000 GAL @ \$3.199/GAL\nTOTAL \$31.99'),
+      ('short', '10.000G @ \$3.199/G\nTOTAL \$31.99'),
+      ('no gallons figure', 'PRICE/GAL 3.199\nTOTAL 31.99'),
+    ]) {
+      test(name, () {
+        final r = parseFuelReceipt(
+          '12/04/2026\n$text',
+          now: now,
+          money: dollars,
+        );
+        expect(r.liters, closeTo(37.854, 0.001));
+        expect(r.pricePerLiter, closeTo(3.199 / 3.785411784, 1e-9));
+        expect(r.total, 31.99);
+        expect(r.date, DateTime(2026, 12, 4)); // month first
+      });
+    }
+
+    test('a receipt in litres still has the day first', () {
+      final r = parseFuelReceipt(
+        '12/04/2026\n30.00 L @ 0.95/L\nTOTAL 28.50',
+        now: now,
+        money: dollars,
+      );
+      expect((r.liters, r.date), (30, DateTime(2026, 4, 12)));
     });
   });
 
