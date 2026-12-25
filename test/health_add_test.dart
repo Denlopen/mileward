@@ -41,6 +41,44 @@ void main() {
     await unmount(tester, db);
   });
 
+  testWidgets('with nothing fitted, Health has full-size Add buttons', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    await addHatch(tester, db);
+    await pumpApp(tester, db);
+    await tester.tap(find.byTooltip('Health'));
+    await settle(tester);
+
+    for (final (what, title) in [
+      ('front tyres', 'Add tyre'),
+      ('rear tyres', 'Add tyre'),
+      ('battery', 'Add battery'),
+    ]) {
+      final button = find.ancestor(
+        of: find.bySemanticsLabel('Add $what'),
+        matching: find.byWidgetPredicate((w) => w is FilledButton),
+      );
+      final size = tester.getSize(button.first);
+      expect(size.height, greaterThanOrEqualTo(48), reason: what);
+      expect(size.width, greaterThan(130), reason: what);
+      await tester.tap(button.first);
+      await settle(tester);
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: find.text(title)),
+        findsOneWidget,
+        reason: what,
+      );
+      await tester.pageBack();
+      await settle(tester);
+    }
+
+    await unmount(tester, db);
+  });
+
   testWidgets('warranties are listed on Health and open for editing', (
     tester,
   ) async {

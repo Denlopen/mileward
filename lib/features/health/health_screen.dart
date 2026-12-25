@@ -301,13 +301,9 @@ class _PlanCard extends StatelessWidget {
   ) {
     final fitted = [for (final w in wheels) ?byWheel[w]];
     if (fitted.isEmpty) {
-      return _Entry(
+      return _AddEntry(
         label: wheels.length == 1 ? '$label tyre' : '$label tyres',
-        figure: 'Add',
-        note: 'Not tracked yet',
-        onTap: () => context.push(
-          '/tyre/new?vehicle=$vehicleId&wheels=${wheels.join(',')}',
-        ),
+        path: '/tyre/new?vehicle=$vehicleId&wheels=${wheels.join(',')}',
       );
     }
     final oldest = fitted.reduce(
@@ -358,11 +354,9 @@ class _BatteryEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = battery;
     if (b == null) {
-      return _Entry(
+      return _AddEntry(
         label: 'Battery',
-        figure: 'Add',
-        note: 'Not tracked yet',
-        onTap: () => context.push('/battery/new?vehicle=$vehicleId'),
+        path: '/battery/new?vehicle=$vehicleId',
       );
     }
     final w = b.warrantyExpiry;
@@ -377,6 +371,57 @@ class _BatteryEntry extends StatelessWidget {
         [b.brand, ?b.model].join(' '),
       ].join(' · '),
       onTap: () => context.push('/battery/${b.id}/edit?vehicle=$vehicleId'),
+    );
+  }
+}
+
+/// Stands in for an [_Entry] with nothing logged: its label over a button as
+/// wide as the column.
+class _AddEntry extends StatelessWidget {
+  const _AddEntry({required this.label, required this.path});
+  final String label;
+  final String path;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return LaunchSource(
+      fill: solidGlass(context),
+      builder: (context, origin) {
+        void open() {
+          CardLaunch.mark(origin);
+          context.push(path);
+        }
+
+        // The label opens the form too, so a tap just above still counts.
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: open,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CardLabel(label),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: open,
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: Text(
+                  'Add',
+                  semanticsLabel: 'Add ${label.toLowerCase()}',
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent.withValues(alpha: 0.12),
+                  foregroundColor: accent,
+                  elevation: 0,
+                  minimumSize: const Size.fromHeight(48),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
