@@ -8,6 +8,7 @@ import '../../design/tint.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/grouped.dart';
 import '../../widgets/spring_card.dart';
+import '../tour/tab_hints.dart';
 import '../tour/tour.dart';
 import 'currency.dart';
 import 'units.dart';
@@ -112,6 +113,7 @@ class MoreScreen extends ConsumerWidget {
                         title: 'Show the tour',
                         onTap: () {
                           ref.read(tourProvider.notifier).replay();
+                          ref.read(tabHintsProvider.notifier).replay();
                           context.pop();
                         },
                       ),

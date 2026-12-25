@@ -29,16 +29,27 @@ import 'features/service/service_form_screen.dart';
 import 'features/service/service_screen.dart';
 import 'features/setup/setup_screen.dart';
 import 'features/setup/welcome_view.dart';
+import 'features/tour/tab_hints.dart';
 import 'features/tour/tour.dart';
 import 'features/vehicles/vehicle_form_screen.dart';
 
 class _Tab {
-  const _Tab(this.path, this.label, this.icon, this.selectedIcon, this.screen);
+  const _Tab(
+    this.path,
+    this.label,
+    this.icon,
+    this.selectedIcon,
+    this.screen, [
+    this.hint,
+  ]);
   final String path;
   final String label;
   final IconData icon;
   final IconData selectedIcon;
   final Widget screen;
+
+  /// Home has the tour instead.
+  final TabHint? hint;
 }
 
 const _tabs = <_Tab>[
@@ -55,6 +66,7 @@ const _tabs = <_Tab>[
     Icons.watch_later_outlined,
     Icons.watch_later_rounded,
     ServiceScreen(),
+    TabHint.history,
   ),
   _Tab(
     '/fuel',
@@ -62,6 +74,7 @@ const _tabs = <_Tab>[
     Icons.local_gas_station_outlined,
     Icons.local_gas_station_rounded,
     FuelScreen(),
+    TabHint.fuel,
   ),
   _Tab(
     '/health',
@@ -69,6 +82,7 @@ const _tabs = <_Tab>[
     Icons.favorite_outline_rounded,
     Icons.favorite_rounded,
     HealthScreen(),
+    TabHint.health,
   ),
 ];
 
@@ -332,6 +346,7 @@ class _ShellScaffold extends ConsumerWidget {
                 child: _ClearFloatingBar(child: shell),
               ),
               if (welcome) const WelcomeView(),
+              TabHintView(hint: _tabs[shell.currentIndex].hint),
             ],
           ),
         ),
