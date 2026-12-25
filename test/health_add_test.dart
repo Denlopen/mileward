@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:mileward/data/database.dart';
+import 'package:mileward/widgets/bento.dart';
 
 import 'helpers.dart';
 
@@ -41,10 +42,10 @@ void main() {
     await unmount(tester, db);
   });
 
-  testWidgets('with nothing fitted, Health has full-size Add buttons', (
+  testWidgets('with nothing fitted, the whole Add entry on Health takes taps', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(360, 1800);
+    tester.view.physicalSize = const Size(700, 1800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final db = AppDatabase(NativeDatabase.memory());
@@ -54,18 +55,29 @@ void main() {
     await settle(tester);
 
     for (final (what, title) in [
-      ('front tyres', 'Add tyre'),
-      ('rear tyres', 'Add tyre'),
-      ('battery', 'Add battery'),
+      ('Front tyres', 'Add tyre'),
+      ('Rear tyres', 'Add tyre'),
+      ('Battery', 'Add battery'),
     ]) {
       final button = find.ancestor(
-        of: find.bySemanticsLabel('Add $what'),
-        matching: find.byWidgetPredicate((w) => w is FilledButton),
+        of: find.text(what),
+        matching: find.byType(InkWell),
       );
       final size = tester.getSize(button.first);
       expect(size.height, greaterThanOrEqualTo(48), reason: what);
-      expect(size.width, greaterThan(130), reason: what);
-      await tester.tap(button.first);
+      // Out to the card's padding, however short the words are.
+      final card = tester.getRect(
+        find.ancestor(of: button.first, matching: find.byType(BentoCard)).first,
+      );
+      expect(
+        tester.getRect(button.first).right,
+        closeTo(card.right - 18, 1),
+        reason: what,
+      );
+      // The empty right end, well clear of the words.
+      await tester.tapAt(
+        tester.getRect(button.first).centerRight - const Offset(6, 0),
+      );
       await settle(tester);
       expect(
         find.descendant(of: find.byType(AppBar), matching: find.text(title)),

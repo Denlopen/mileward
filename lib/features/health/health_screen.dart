@@ -301,9 +301,14 @@ class _PlanCard extends StatelessWidget {
   ) {
     final fitted = [for (final w in wheels) ?byWheel[w]];
     if (fitted.isEmpty) {
-      return _AddEntry(
+      return _Entry(
         label: wheels.length == 1 ? '$label tyre' : '$label tyres',
-        path: '/tyre/new?vehicle=$vehicleId&wheels=${wheels.join(',')}',
+        figure: 'Add',
+        figureSize: 30,
+        note: 'Not tracked yet',
+        onTap: () => context.push(
+          '/tyre/new?vehicle=$vehicleId&wheels=${wheels.join(',')}',
+        ),
       );
     }
     final oldest = fitted.reduce(
@@ -354,9 +359,12 @@ class _BatteryEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = battery;
     if (b == null) {
-      return _AddEntry(
+      return _Entry(
         label: 'Battery',
-        path: '/battery/new?vehicle=$vehicleId',
+        figure: 'Add',
+        figureSize: 30,
+        note: 'Not tracked yet',
+        onTap: () => context.push('/battery/new?vehicle=$vehicleId'),
       );
     }
     final w = b.warrantyExpiry;
@@ -375,57 +383,6 @@ class _BatteryEntry extends StatelessWidget {
   }
 }
 
-/// Stands in for an [_Entry] with nothing logged: its label over a button as
-/// wide as the column.
-class _AddEntry extends StatelessWidget {
-  const _AddEntry({required this.label, required this.path});
-  final String label;
-  final String path;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return LaunchSource(
-      fill: solidGlass(context),
-      builder: (context, origin) {
-        void open() {
-          CardLaunch.mark(origin);
-          context.push(path);
-        }
-
-        // The label opens the form too, so a tap just above still counts.
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: open,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CardLabel(label),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: open,
-                icon: const Icon(Icons.add_rounded, size: 20),
-                label: Text(
-                  'Add',
-                  semanticsLabel: 'Add ${label.toLowerCase()}',
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent.withValues(alpha: 0.12),
-                  foregroundColor: accent,
-                  elevation: 0,
-                  minimumSize: const Size.fromHeight(48),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// Label, a light figure (or a left and a right one) and a note; tappable.
 class _Entry extends StatelessWidget {
   const _Entry({
@@ -435,12 +392,14 @@ class _Entry extends StatelessWidget {
     required this.onTap,
     this.dot,
     this.rightFigure,
+    this.figureSize = 22,
   });
   final String label;
   final String figure;
 
   /// Set when the two sides differ; [figure] is then the left one.
   final String? rightFigure;
+  final double figureSize;
   final String note;
   final VoidCallback onTap;
   final Color? dot;
@@ -459,6 +418,8 @@ class _Entry extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // As wide as the column, so a tap beside the words counts too.
+            const SizedBox(width: double.infinity),
             CardLabel(label, dot: dot),
             const SizedBox(height: 4),
             if (rightFigure case final right?)
@@ -477,7 +438,7 @@ class _Entry extends StatelessWidget {
                 ),
               )
             else
-              BigFigure(figure, size: 22),
+              BigFigure(figure, size: figureSize),
             Text(
               note,
               maxLines: 1,
