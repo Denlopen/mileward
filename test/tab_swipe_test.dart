@@ -183,6 +183,97 @@ void main() {
     await unmount(tester, db);
   });
 
+  testWidgets('a tap while a swipe settles does not send it back', (
+    tester,
+  ) async {
+    final db = await pump(tester);
+    double x() => tester.getCenter(find.byType(ServiceScreen)).dx - 210;
+
+    await tester.flingFrom(const Offset(350, 900), const Offset(-150, 0), 900);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(selected(tester), 1);
+    var last = x();
+    expect(last, greaterThan(20)); // still on its way
+
+    await tester.tapAt(const Offset(210, 1500));
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      // Always nearer, give or take the spring's small overshoot.
+      expect(x().abs(), lessThan(last.abs() + 5), reason: 'frame $i');
+      last = x();
+    }
+    expect(last, closeTo(0, 0.5));
+    expect(selected(tester), 1);
+    await settle(tester);
+
+    await unmount(tester, db);
+  });
+
+  testWidgets('a tab sliding away takes no taps but can be caught', (
+    tester,
+  ) async {
+    final db = await pump(tester);
+    final page = tester.renderObject(find.byType(DashboardScreen));
+
+    await tester.flingFrom(const Offset(350, 900), const Offset(-150, 0), 900);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(selected(tester), 1);
+    final edge = tester.getRect(find.byType(DashboardScreen)).right;
+    expect(edge, greaterThan(60)); // Home still shows on the left
+
+    final hit = tester.hitTestOnBinding(Offset(edge / 2, 900));
+    expect(hit.path.map((e) => e.target), isNot(contains(page)));
+
+    // A finger put down there still takes hold of the pages.
+    final before = tester.getCenter(find.byType(ServiceScreen)).dx;
+    final g = await tester.startGesture(Offset(edge / 2, 900));
+    await g.moveBy(const Offset(30, 0));
+    await tester.pump();
+    await g.moveBy(const Offset(40, 0));
+    await tester.pump();
+    expect(
+      tester.getCenter(find.byType(ServiceScreen)).dx,
+      greaterThan(before),
+    );
+    await g.up();
+    await settle(tester);
+    await unmount(tester, db);
+  });
+
+  testWidgets('a second flick counts even before the screen redraws', (
+    tester,
+  ) async {
+    final db = await pump(tester);
+    Future<void> flick(double dx) async {
+      final g = await tester.startGesture(Offset(210 - dx / 2, 900));
+      for (var i = 1; i <= 5; i++) {
+        await g.moveBy(
+          Offset(dx / 5, 0),
+          timeStamp: Duration(milliseconds: 14 * i),
+        );
+      }
+      await g.up(timeStamp: const Duration(milliseconds: 71));
+    }
+
+    // No frame in between, as when the phone is busy building the next tab.
+    await flick(-270);
+    await flick(-270);
+    await settle(tester);
+    expect(selected(tester), 2);
+    expect(tester.getCenter(find.byType(FuelScreen)).dx, closeTo(210, 0.5));
+
+    // And there and back again ends where it started.
+    await flick(270);
+    await flick(-270);
+    await settle(tester);
+    expect(selected(tester), 2);
+    expect(tester.getCenter(find.byType(FuelScreen)).dx, closeTo(210, 0.5));
+
+    await unmount(tester, db);
+  });
+
   testWidgets('a short swipe springs back to the same tab', (tester) async {
     final db = await pump(tester);
     expect(selected(tester), 0);

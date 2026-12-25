@@ -296,6 +296,9 @@ class _CardTabSwitcherState extends State<CardTabSwitcher>
     ..addListener(_tellGlide);
   int? _swipeFrom;
   int? _swipeOther;
+  // The tab a swipe has just committed to, until the shell rebuilds with it.
+  // On a slow frame the next touch lands first, and must count from here.
+  int? _committed;
   double _dragStartX = 0;
   // Where the page already was when the finger caught it.
   double _dragBase = 0;
@@ -335,8 +338,11 @@ class _CardTabSwitcherState extends State<CardTabSwitcher>
     final from = old.currentIndex;
     final to = widget.currentIndex;
     if (from == to) return;
-    // A swipe that committed is already springing there.
-    if (_swipeFrom == from && _swipeOther == to) return;
+    final committed = _committed;
+    _committed = null;
+    // A swipe that committed is already springing there, or a finger has
+    // caught it since.
+    if (committed == to) return;
     if (MediaQuery.disableAnimationsOf(context) || _width <= 0) {
       _swipeGen++;
       _swipe.stop();
@@ -365,7 +371,7 @@ class _CardTabSwitcherState extends State<CardTabSwitcher>
     _swipe.stop();
     // Caught while still settling: pick the page up where it is, measured
     // from the tab that is current now.
-    final from = widget.currentIndex;
+    final from = _committed ?? widget.currentIndex;
     var base = 0.0;
     if (_swipeFrom != null && _swipeOther != null) {
       base = _swipe.value;
@@ -410,16 +416,13 @@ class _CardTabSwitcherState extends State<CardTabSwitcher>
     // Far enough or flicked, unless it was flicked back the other way.
     if (fling > _kSwipeFling ||
         (toward && progress > _kSwipeCommit && fling > -_kSwipeFling)) {
+      _committed = other == widget.currentIndex ? null : other;
       widget.onSwipeCommit?.call(other);
       HapticFeedback.selectionClick();
       _settle(target: -dir * _width, velocity: velocity);
     } else {
       _settle(target: 0, velocity: velocity);
     }
-  }
-
-  void _onDragCancel() {
-    _settle(target: 0, velocity: 0);
   }
 
   void _settle({required double target, required double velocity}) {
@@ -450,10 +453,13 @@ class _CardTabSwitcherState extends State<CardTabSwitcher>
       builder: (context, box) {
         _width = box.maxWidth;
         return GestureDetector(
+          // Catches a swipe that starts on a tab on its way out.
+          behavior: HitTestBehavior.opaque,
           onHorizontalDragStart: _onDragStart,
           onHorizontalDragUpdate: _onDragUpdate,
           onHorizontalDragEnd: _onDragEnd,
-          onHorizontalDragCancel: _onDragCancel,
+          // No onHorizontalDragCancel: it fires for every plain tap and
+          // vertical scroll, and must not disturb a swipe still settling.
           child: AnimatedBuilder(
             animation: _swipe,
             builder: (context, _) => Stack(
@@ -498,7 +504,12 @@ class _CardTabSwitcherState extends State<CardTabSwitcher>
               offset: Offset(dx, 0),
               child: Transform.scale(
                 scale: scale,
-                child: RepaintBoundary(child: widget.children[i]),
+                // A quick tap after a swipe is meant for the tab arriving,
+                // not for a card on the one sliding away.
+                child: IgnorePointer(
+                  ignoring: !current,
+                  child: RepaintBoundary(child: widget.children[i]),
+                ),
               ),
             ),
           ),
