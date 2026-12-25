@@ -390,24 +390,27 @@ class _ClearFloatingBar extends StatelessWidget {
       data: media.copyWith(
         viewPadding: media.viewPadding.copyWith(bottom: media.padding.bottom),
       ),
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (rect) {
-          final glass = rect.bottom - media.padding.bottom + QuietTabBar.gap;
-          return LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: const [Colors.white, Colors.transparent],
-          ).createShader(
-            Rect.fromLTRB(
-              rect.left,
-              glass,
-              rect.right,
-              glass + QuietTabBar.height,
-            ),
-          );
-        },
-        child: child,
+      child: UnderBar(
+        top: media.size.height - media.padding.bottom + QuietTabBar.gap,
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (rect) {
+            final glass = rect.bottom - media.padding.bottom + QuietTabBar.gap;
+            return LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [Colors.white, Colors.transparent],
+            ).createShader(
+              Rect.fromLTRB(
+                rect.left,
+                glass,
+                rect.right,
+                glass + QuietTabBar.height,
+              ),
+            );
+          },
+          child: child,
+        ),
       ),
     );
   }

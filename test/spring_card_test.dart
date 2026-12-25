@@ -147,6 +147,75 @@ void main() {
     await unmount(tester, db);
   });
 
+  group('a page closing into a card behind the tab bar', () {
+    /// Opens the insurance card on a screen [height] tall and gives back how
+    /// solid the page is over the bar, frame by frame, as [close] shuts it.
+    Future<List<double>> closing(
+      WidgetTester tester,
+      double Function(Rect card) height,
+      Future<void> Function() close,
+    ) async {
+      final db = await withPolicy(tester);
+      final h = height(tester.getRect(homeCard().first));
+      tester.view.physicalSize = Size(420, h);
+      await settle(tester);
+      final card = tester.getRect(homeCard().first);
+      await tester.tapAt(card.topCenter + const Offset(0, 12));
+      await settle(tester);
+      expect(find.byType(InsuranceScreen), findsOneWidget);
+      double solid() => tester.widget<BarMelt>(find.byType(BarMelt)).solid;
+      expect(solid(), 1, reason: 'open');
+
+      final seen = <double>[];
+      await close();
+      for (var i = 0; i < 90; i++) {
+        if (find.byType(BarMelt).evaluate().isEmpty) break;
+        seen.add(solid());
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(find.byType(InsuranceScreen), findsNothing);
+      await unmount(tester, db);
+      return seen;
+    }
+
+    // The glass is 76 px high from the bottom of a screen with no handle.
+    double across(Rect card) => card.center.dy + 76;
+
+    void melts(List<double> seen) {
+      expect(seen.length, greaterThan(10));
+      // Gone by the time the page is taken away, with no jump on the way.
+      expect(seen.last, lessThan(0.03));
+      for (var i = 1; i < seen.length; i++) {
+        expect(seen[i - 1] - seen[i], inInclusiveRange(-0.001, 0.15));
+      }
+    }
+
+    testWidgets('gives way to the bar as it lands', (tester) async {
+      melts(await closing(tester, across, tester.pageBack));
+    });
+
+    testWidgets('also when swiped back', (tester) async {
+      Map<String, dynamic> at(double progress) => {
+        'touchOffset': [5.0, 300.0],
+        'progress': progress,
+        'swipeEdge': 0,
+      };
+      melts(
+        await closing(tester, across, () async {
+          await backGesture(tester, 'startBackGesture', at(0));
+          await backGesture(tester, 'updateBackGestureProgress', at(0.3));
+          await tester.pump();
+          await backGesture(tester, 'commitBackGesture');
+        }),
+      );
+    });
+
+    testWidgets('but stays whole for a card clear of it', (tester) async {
+      final seen = await closing(tester, (_) => 1800, tester.pageBack);
+      expect(seen.toSet(), {1.0});
+    });
+  });
+
   testWidgets('an emptied glass card stays glass in dark mode', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);

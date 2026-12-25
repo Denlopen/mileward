@@ -102,6 +102,23 @@ class LaunchOrigin {
   }
 }
 
+/// Marks what lies behind the floating tab bar, whose glass starts [top] from
+/// the top of the screen. A page closing into a card that reaches under the
+/// bar has to end up behind it too.
+class UnderBar extends InheritedWidget {
+  const UnderBar({super.key, required this.top, required super.child});
+  final double top;
+
+  /// The glass over [rect], if [context] is behind the bar and reaches it.
+  static double? over(BuildContext context, Rect rect) {
+    final top = context.getInheritedWidgetOfExactType<UnderBar>()?.top;
+    return top != null && rect.bottom > top ? top : null;
+  }
+
+  @override
+  bool updateShouldNotify(UnderBar old) => old.top != top;
+}
+
 /// Marks a drawing that a card and the page it opens both show, at their own
 /// size and place. The transition keeps the two on top of each other, so it
 /// reads as one thing growing instead of two crossing. One per card and page.
@@ -146,6 +163,7 @@ class LaunchedCard {
       fill = _origin.fill,
       blank = _origin.blank ?? _origin.fill,
       bare = _origin.bare,
+      barTop = UnderBar.over(_origin.context, rect),
       part = SharedPart.rectIn(_origin.face.currentContext),
       image = _origin.capture() {
     // The tap itself can leave the card waiting for a repaint; take the
@@ -171,6 +189,9 @@ class LaunchedCard {
   Color? fill;
   Color? blank;
   bool bare;
+
+  /// Where the tab bar's glass starts, if the card reaches under it.
+  double? barTop;
   ui.Image? image;
 
   /// The card's [SharedPart], if it has one, from the card's own corner.
@@ -194,6 +215,7 @@ class LaunchedCard {
     fill = origin.fill;
     blank = origin.blank ?? origin.fill;
     bare = origin.bare;
+    barTop = UnderBar.over(origin.context, now);
     part = SharedPart.rectIn(origin.face.currentContext);
     final fresh = origin.capture();
     if (fresh == null) return;

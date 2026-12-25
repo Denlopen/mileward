@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -451,89 +452,99 @@ class _CardMorph extends StatelessWidget {
                   ),
                 ),
                 Positioned.fill(
-                  child: Transform.translate(
-                    offset: Offset(fx, 0),
-                    child: ClipRSuperellipse(
-                      clipper: _Window(window, radius),
-                      clipBehavior: atRest ? Clip.none : Clip.antiAlias,
-                      child: Opacity(
-                        opacity: switch (card) {
-                          // Nothing left to land in: fade on the way down.
-                          LaunchedCard(gone: true) => (t * 1.5).clamp(0.0, 1.0),
-                          // No face to land on: leave the real button behind.
-                          LaunchedCard(bare: true) => _melt(
-                            t,
-                            gesture == null ? raw.value : null,
-                          ),
-                          // The card's picture can arrive a frame late; until
-                          // then leave the real card showing underneath.
-                          LaunchedCard(image: null) when raw.value == 0 => 0,
-                          _ => 1,
-                        },
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: Transform(
-                                transform: atRest
-                                    ? Matrix4.identity()
-                                    : (Matrix4.identity()
-                                        ..translateByDouble(
-                                          placed.left,
-                                          placed.top,
-                                          0,
-                                          1,
-                                        )
-                                        ..scaleByDouble(
-                                          placed.width / full.width,
-                                          placed.height / full.height,
-                                          1,
-                                          1,
-                                        )),
-                                child: page,
-                              ),
+                  child: BarMelt(
+                    top: card.barTop,
+                    solid: atRest || card.barTop == null
+                        ? 1
+                        : _melt(t, gesture == null ? raw.value : null),
+                    child: Transform.translate(
+                      offset: Offset(fx, 0),
+                      child: ClipRSuperellipse(
+                        clipper: _Window(window, radius),
+                        clipBehavior: atRest ? Clip.none : Clip.antiAlias,
+                        child: Opacity(
+                          opacity: switch (card) {
+                            // Nothing left to land in: fade on the way down.
+                            LaunchedCard(gone: true) => (t * 1.5).clamp(
+                              0.0,
+                              1.0,
                             ),
-                            // The picture is only as big as the card. Around
-                            // it the page gives way to the card's colour, or
-                            // a strip of page shows until the very end.
-                            if (cover > 0 && (card.image != null || card.bare))
-                              if (card.blank case final blank?)
-                                Positioned.fromRect(
-                                  rect: window,
-                                  child: IgnorePointer(
-                                    child: ColoredBox(
-                                      color: blank.withValues(
-                                        alpha: blank.a * cover,
-                                      ),
-                                    ),
-                                  ),
+                            // No face to land on: leave the real button behind.
+                            LaunchedCard(bare: true) => _melt(
+                              t,
+                              gesture == null ? raw.value : null,
+                            ),
+                            // The card's picture can arrive a frame late; until
+                            // then leave the real card showing underneath.
+                            LaunchedCard(image: null) when raw.value == 0 => 0,
+                            _ => 1,
+                          },
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: Transform(
+                                  transform: atRest
+                                      ? Matrix4.identity()
+                                      : (Matrix4.identity()
+                                          ..translateByDouble(
+                                            placed.left,
+                                            placed.top,
+                                            0,
+                                            1,
+                                          )
+                                          ..scaleByDouble(
+                                            placed.width / full.width,
+                                            placed.height / full.height,
+                                            1,
+                                            1,
+                                          )),
+                                  child: page,
                                 ),
-                            if (face > 0 && card.image != null && !card.bare)
-                              Positioned(
-                                left: faceAt.dx,
-                                top: faceAt.dy,
-                                width: from.width * faceScale,
-                                height: from.height * faceScale,
-                                child: IgnorePointer(
-                                  child: Opacity(
-                                    opacity: face,
-                                    child: DecoratedBox(
-                                      decoration: ShapeDecoration(
-                                        color: card.fill,
-                                        shape: RoundedSuperellipseBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            card.radius * faceScale,
-                                          ),
+                              ),
+                              // The picture is only as big as the card. Around
+                              // it the page gives way to the card's colour, or
+                              // a strip of page shows until the very end.
+                              if (cover > 0 &&
+                                  (card.image != null || card.bare))
+                                if (card.blank case final blank?)
+                                  Positioned.fromRect(
+                                    rect: window,
+                                    child: IgnorePointer(
+                                      child: ColoredBox(
+                                        color: blank.withValues(
+                                          alpha: blank.a * cover,
                                         ),
                                       ),
-                                      child: RawImage(
-                                        image: card.image,
-                                        fit: BoxFit.fill,
+                                    ),
+                                  ),
+                              if (face > 0 && card.image != null && !card.bare)
+                                Positioned(
+                                  left: faceAt.dx,
+                                  top: faceAt.dy,
+                                  width: from.width * faceScale,
+                                  height: from.height * faceScale,
+                                  child: IgnorePointer(
+                                    child: Opacity(
+                                      opacity: face,
+                                      child: DecoratedBox(
+                                        decoration: ShapeDecoration(
+                                          color: card.fill,
+                                          shape: RoundedSuperellipseBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              card.radius * faceScale,
+                                            ),
+                                          ),
+                                        ),
+                                        child: RawImage(
+                                          image: card.image,
+                                          fit: BoxFit.fill,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -545,6 +556,78 @@ class _CardMorph extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Thins out the part of a page that lands behind the tab bar, so the real bar
+/// comes through as it arrives. The page is drawn over the whole screen, and
+/// would otherwise cover the bar until it is removed.
+///
+/// Takes no layer while [solid] is 1, so an open page costs nothing extra.
+class BarMelt extends SingleChildRenderObjectWidget {
+  const BarMelt({
+    super.key,
+    required this.top,
+    required this.solid,
+    required super.child,
+  });
+
+  /// Where the bar's glass starts, from the top of the screen.
+  final double? top;
+
+  /// How much of the page is left from there down, 0 to 1.
+  final double solid;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBarMelt(top ?? 0, solid);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderBarMelt).update(top ?? 0, solid);
+}
+
+class _RenderBarMelt extends RenderProxyBox {
+  _RenderBarMelt(this._top, this._solid);
+  double _top;
+  double _solid;
+
+  /// The thinning starts a little above the glass, so it has no hard line.
+  static const _soft = 24.0;
+
+  void update(double top, double solid) {
+    if (top == _top && solid == _solid) return;
+    final layered = alwaysNeedsCompositing;
+    _top = top;
+    _solid = solid;
+    if (layered != alwaysNeedsCompositing) markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => child != null && _solid < 1;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_solid >= 1) {
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
+    final mask = (layer as ShaderMaskLayer?) ?? ShaderMaskLayer();
+    mask
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.white,
+          Colors.white.withValues(alpha: _solid),
+        ],
+      ).createShader(Rect.fromLTRB(0, _top - _soft, size.width, _top))
+      ..maskRect = offset & size
+      ..blendMode = BlendMode.dstIn;
+    layer = mask;
+    context.pushLayer(mask, super.paint, offset);
   }
 }
 
