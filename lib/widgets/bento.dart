@@ -215,11 +215,15 @@ class _TapCardState extends State<_TapCard>
   /// Pages opened from a card, or from a button on it, grow out of the card
   /// (card_expand, spring_card).
   void _mark() {
+    final ground = widget.section
+        ? solidGlass(context)
+        : groundBehindCards(context);
     CardLaunch.mark(
       LaunchOrigin(
         context: context,
         face: _face,
-        fill: widget.section ? solidGlass(context) : groundBehindCards(context),
+        fill: ground,
+        blank: Color.alphaBlend(widget.face, ground),
       ),
       onReturn: _land,
       scale: _scale,

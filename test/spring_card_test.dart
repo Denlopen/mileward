@@ -92,6 +92,111 @@ void main() {
     await unmount(tester, db);
   });
 
+  testWidgets('a landing page never lifts off the edges of the screen', (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await tester.pump();
+    var arrived = false;
+    for (var i = 0; i < 90; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      final page = tester.getRect(find.byType(InsuranceScreen));
+      arrived = arrived || page.top <= 0;
+      if (!arrived) continue;
+      expect(page.top, lessThan(0.01), reason: 'frame $i');
+      expect(page.left, lessThan(0.01), reason: 'frame $i');
+      expect(page.right, greaterThan(419.99), reason: 'frame $i');
+      expect(page.bottom, greaterThan(1799.99), reason: 'frame $i');
+    }
+    expect(arrived, isTrue);
+    await unmount(tester, db);
+  });
+
+  testWidgets("the card's words are gone before the page's show", (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    final picture = find.descendant(
+      of: find.byType(Opacity),
+      matching: find.byType(RawImage),
+    );
+    final glass = solidGlass(tester.element(homeCard().first));
+    var seen = 0;
+    Future<void> watch() async {
+      for (var i = 0; i < 90; i++) {
+        await tester.pump(const Duration(milliseconds: 8));
+        if (picture.evaluate().isEmpty) continue;
+        seen++;
+        final stack = tester.widget<Stack>(
+          find.ancestor(of: picture, matching: find.byType(Stack)).first,
+        );
+        final cover = (stack.children[1] as Positioned).child as IgnorePointer;
+        // Glass, not the near-black ground a dark card lets through.
+        expect((cover.child! as ColoredBox).color, glass, reason: 'frame $i');
+      }
+    }
+
+    await tester.tap(homeCard().first);
+    await watch();
+    expect(seen, greaterThan(3));
+    seen = 0;
+    await tester.pageBack();
+    await watch();
+    expect(seen, greaterThan(3));
+    await unmount(tester, db);
+  });
+
+  testWidgets('an emptied glass card stays glass in dark mode', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final db = await withPolicy(tester);
+    // The Fuel card only opens once something is logged.
+    final v = (await allVehicles(tester, db)).single.id;
+    await tester.runAsync(
+      () => db.insertFuelLog(
+        FuelLogsCompanion.insert(
+          vehicleId: v,
+          date: DateTime(2026, 11, 1),
+          odometerKm: 48000,
+          liters: 30,
+          pricePerLiter: 2.05,
+          totalCost: 61.5,
+        ),
+      ),
+    );
+    await settle(tester);
+    final card = find.ancestor(
+      of: find.text('Fuel'),
+      matching: find.byType(BentoCard),
+    );
+    final context = tester.element(card.first);
+    expect(Theme.of(context).brightness, Brightness.dark);
+    final glass = solidGlass(context);
+    expect(glass, isNot(groundBehindCards(context)));
+
+    await tester.tap(find.text('Fuel').first);
+    await tester.pump();
+    var seen = 0;
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 8));
+      final picture = find.descendant(
+        of: find.byType(Opacity),
+        matching: find.byType(RawImage),
+      );
+      if (picture.evaluate().isEmpty) continue;
+      seen++;
+      final stack = tester.widget<Stack>(
+        find.ancestor(of: picture, matching: find.byType(Stack)).first,
+      );
+      final cover = (stack.children[1] as Positioned).child as IgnorePointer;
+      expect((cover.child! as ColoredBox).color, glass, reason: 'frame $i');
+    }
+    expect(seen, greaterThan(3));
+    await settle(tester);
+    await unmount(tester, db);
+  });
+
   testWidgets('pulling the page down from the top closes it', (tester) async {
     final db = await withPolicy(tester);
     await tester.tap(homeCard().first);

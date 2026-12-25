@@ -86,6 +86,11 @@ const _kBackFollowMax = 50.0;
 /// How open the page is when the card's picture has fully faded into it.
 const _kFaceGone = 0.5;
 
+/// How open the page is when the card's words have gone and the page's start
+/// to show. Two sets of figures crossing read as black smudges, so only a
+/// [SharedPart], which lies exactly on its double, fades straight across.
+const _kWordsGone = 0.2;
+
 /// How open the page is when it starts to melt into a button that has no
 /// face of its own.
 const _kMelt = 0.35;
@@ -414,15 +419,23 @@ class _CardMorph extends StatelessWidget {
             final startShift = start.topLeft - head * (k / zoom);
             final shift = Offset.lerp(startShift, target.topLeft, t)!;
             final scale = lerpDouble(k / zoom, s, t)!;
+            // The spring carries it a little past its place. The far edges
+            // stay put meanwhile, or the dimmed Home shows as a dark strip.
+            var placed = shift & full.size * scale;
+            if (t > 1) placed = placed.expandToInclude(target);
 
             // A picture of the card rides on the page's header and fades
             // into it, so nothing is swapped on the first or last frame.
-            final face = card.gone
+            double left(double from, double to) => card.gone
                 ? 0.0
                 : 1 -
                       Curves.easeInOut.transform(
-                        (t / _kFaceGone).clamp(0.0, 1.0),
+                        ((t - from) / (to - from)).clamp(0.0, 1.0),
                       );
+            final crosses = card.bare || (card.part != null && part() != null);
+            final face = left(0, crosses ? _kFaceGone : _kWordsGone);
+            // What hides the page's own words until the card's are gone.
+            final cover = left(crosses ? 0 : _kWordsGone, _kFaceGone);
             final faceAt = shift + head * scale;
             final faceScale = zoom * scale;
 
@@ -465,26 +478,31 @@ class _CardMorph extends StatelessWidget {
                                     ? Matrix4.identity()
                                     : (Matrix4.identity()
                                         ..translateByDouble(
-                                          shift.dx,
-                                          shift.dy,
+                                          placed.left,
+                                          placed.top,
                                           0,
                                           1,
                                         )
-                                        ..scaleByDouble(scale, scale, 1, 1)),
+                                        ..scaleByDouble(
+                                          placed.width / full.width,
+                                          placed.height / full.height,
+                                          1,
+                                          1,
+                                        )),
                                 child: page,
                               ),
                             ),
                             // The picture is only as big as the card. Around
                             // it the page gives way to the card's colour, or
                             // a strip of page shows until the very end.
-                            if (face > 0 && (card.image != null || card.bare))
-                              if (card.fill case final fill?)
+                            if (cover > 0 && (card.image != null || card.bare))
+                              if (card.blank case final blank?)
                                 Positioned.fromRect(
                                   rect: window,
                                   child: IgnorePointer(
                                     child: ColoredBox(
-                                      color: fill.withValues(
-                                        alpha: fill.a * face,
+                                      color: blank.withValues(
+                                        alpha: blank.a * cover,
                                       ),
                                     ),
                                   ),

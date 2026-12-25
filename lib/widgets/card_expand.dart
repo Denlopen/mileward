@@ -59,6 +59,7 @@ class LaunchOrigin {
     required this.face,
     this.radius = kCardRadius,
     this.fill,
+    this.blank,
     this.bare = false,
   });
 
@@ -71,6 +72,10 @@ class LaunchOrigin {
 
   /// Painted behind the picture, for rows that have no background.
   final Color? fill;
+
+  /// What it looks like with its words gone, when that isn't [fill]: a glass
+  /// card is lighter than the ground it lets through.
+  final Color? blank;
 
   /// Nothing is drawn behind it (an icon, a text button), so there is no
   /// face for a page to land on: the page turns to [fill] and melts away.
@@ -139,6 +144,7 @@ class LaunchedCard {
   LaunchedCard._(this._origin, this.rect, this.onReturn, this.scale)
     : radius = _origin.radius,
       fill = _origin.fill,
+      blank = _origin.blank ?? _origin.fill,
       bare = _origin.bare,
       part = SharedPart.rectIn(_origin.face.currentContext),
       image = _origin.capture() {
@@ -163,6 +169,7 @@ class LaunchedCard {
   Rect rect;
   double radius;
   Color? fill;
+  Color? blank;
   bool bare;
   ui.Image? image;
 
@@ -185,6 +192,7 @@ class LaunchedCard {
     rect = now;
     radius = origin.radius;
     fill = origin.fill;
+    blank = origin.blank ?? origin.fill;
     bare = origin.bare;
     part = SharedPart.rectIn(origin.face.currentContext);
     final fresh = origin.capture();
