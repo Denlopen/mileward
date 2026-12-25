@@ -162,6 +162,22 @@ void main() {
     await unmount(tester, db);
   });
 
+  testWidgets('a scanned total is kept as printed', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await addHatch(tester, db);
+    // 15.080 x 1.99 is 30.01, but the receipt says 30.00.
+    await pumpWithScanner(
+      tester,
+      db,
+      FakeScanner('15.080 L @ 1.99\nTOTAL RM 30.00'),
+    );
+    await openNewFillUp(tester);
+    await scanFromPhotos(tester);
+    expect(fieldText(tester, 'Litres'), '15.08');
+    expect(fieldText(tester, 'Total paid'), '30.00');
+    await unmount(tester, db);
+  });
+
   testWidgets('an unreadable photo says so and fills nothing', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await addHatch(tester, db);

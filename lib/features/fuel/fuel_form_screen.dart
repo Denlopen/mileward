@@ -469,6 +469,11 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     }
     if (r.liters != null) _fromTotal = false;
     if (r.liters != null || r.pricePerLiter != null) _workOut();
+    // As printed: litres x price can be a sen out.
+    if (r.hasAmounts) {
+      _paid = r.total;
+      _total.text = _money.edit(r.total!);
+    }
     setState(() {});
 
     if (filled.isEmpty) {

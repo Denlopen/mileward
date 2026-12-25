@@ -6,6 +6,9 @@
 /// positions, then cross-checks them: litres x price must match the total.
 /// When one of the three is missing it is worked out from the other two.
 /// Anything implausible or contradictory is dropped rather than guessed.
+///
+/// A subsidised (BUDI95) receipt prints the market price and amount as well as
+/// what was paid, so it is read on its own terms: see [_subsidised].
 library;
 
 import '../../design/currency.dart';
@@ -62,6 +65,7 @@ const _brands = {
 const _months = {
   'JAN': 1, 'FEB': 2, 'MAR': 3, 'APR': 4, 'MAY': 5, 'JUN': 6, //
   'JUL': 7, 'AUG': 8, 'SEP': 9, 'OCT': 10, 'NOV': 11, 'DEC': 12,
+  '0CT': 10, // as OCR may read it
 };
 
 /// Decimal numbers on a line: "1,234.50", "24.390", "RM50.00".
@@ -86,7 +90,11 @@ List<double> _wholeNumbers(String line) => [
       double.parse(m.group(1)!.replaceAll(RegExp('[.,]'), '')),
 ];
 
-final _slip = RegExp(r'(?<=\d)[OoIlS]|[OoIlS](?=\d)|(?<=\d[.,])[OoIlS]');
+final _slip = RegExp(
+  // Letters that belong there: 30SEP2025, 30OCT2025, 30Jul2025, 15.08ltr.
+  r'(?!S[Ee][Pp]|O[Cc][Tt]|l(?:tr|it))(?<![Jj][Uu])'
+  r'(?:(?<=\d)[OoIlS]|[OoIlS](?=\d)|(?<=\d[.,])[OoIlS]|(?<=RM)B(?=\d))',
+);
 
 /// Common OCR slips inside numbers: O for 0, l/I for 1, S for 5. Repeats
 /// until stable, so a run like "2O.OO" is fixed one neighbour at a time.
@@ -98,6 +106,7 @@ String _fixDigits(String line) {
         'O' || 'o' => '0',
         'I' || 'l' => '1',
         'S' => '5',
+        'B' => '8',
         final c => c,
       },
     );
@@ -120,6 +129,143 @@ final _notTotal = RegExp(
   r'MESRA|BONUSLINK|BALANCE|TUNAI|KEMBALI(AN)?|BAYAR)\b',
 );
 
+/// A number whose decimal point came out with spaces or a comma: "39 .. 20",
+/// "2, 600", "30,00". Not "1,234.50".
+final _loosePoint = RegExp(
+  r'(?<![\d.,])(\d{1,3})\s?[.,][\s.,]*(\d{2,3})(?!\d|[.,]\d)',
+);
+
+/// "15.080ltr" can be read as "15.0801tr" or "15.080] tr".
+final _looseLtr = RegExp(r'(?<=\.\d{3})\s?[1I|\]]\s?TR');
+
+/// SUBSIDY, SUBSIDI, BERSUBSIDI, give or take a misread letter.
+final _subsidyWord = RegExp(r'S[UY][A-Z0-9]S[A-Z0-9]D');
+final _subsidyLine = RegExp('${_subsidyWord.pattern}|BUD[I1]|MADAN[I1]');
+final _quotaLine = RegExp(
+  r'\b(BAKI|BAL|BALANCE|PREVIOUS|REMAINING|OPENING|LOCKED)\b',
+);
+final _perLiter = RegExp(r'(\d+\.\d{2,3})\s*/\s*[L1I]');
+final _threePlaces = RegExp(r'(?<![\d.])\d+\.\d{3}(?!\d)');
+final _minus = RegExp(r'[-\u2013\u2014]\s*(RM)?\s*\d');
+
+typedef _Amounts = ({double? liters, double? price, double? total});
+
+/// The amounts on a subsidised receipt, or null when [lines] isn't one.
+///
+/// It prints the fill-up at the market price, takes the subsidy off and shows
+/// what was paid. Brands label these differently, and one calls the market
+/// amount the grand total, so the labels alone can't be trusted: only numbers
+/// that add up are used, and otherwise all are left blank.
+_Amounts? _subsidised(
+  List<String> lines,
+  Currency money,
+  (double, double) priceRange,
+) {
+  if (money.whole || !lines.any(_subsidyLine.hasMatch)) return null;
+
+  final liters = <double>{};
+  final prices = <double>{}; // anything per litre
+  final paidPrices = <double>{}; // labelled as the subsidised price
+  final amounts = <double>{};
+  final subsidies = <double>{};
+  final totals = <double>{};
+  var afterSubsidy = false;
+
+  for (final line in lines) {
+    // What is left of the monthly quota, not this fill-up.
+    if (_quotaLine.hasMatch(line)) continue;
+    final nums = _numbers(line);
+    Set<double> all(RegExp r, [int group = 0]) => {
+      for (final m in r.allMatches(line)) double.parse(m.group(group)!),
+    };
+
+    // Money has two decimals; litres, and most prices per litre, have three.
+    final perLiter = all(_perLiter, 1);
+    final pumped = all(_litersSuffix, 1);
+    final three = all(_threePlaces);
+    if (_litersWord.hasMatch(line)) pumped.addAll(nums);
+    liters.addAll({...pumped, ...three}.difference(perLiter));
+    final linePrices = {...perLiter, ...three}.difference(pumped);
+    prices.addAll(linePrices);
+    if (_subsidyWord.hasMatch(line)) {
+      paidPrices.addAll(_priceWord.hasMatch(line) ? nums : linePrices);
+    }
+
+    final paid = nums.toSet().difference({...perLiter, ...pumped, ...three});
+    amounts.addAll(paid);
+    // Beside the label, or on the line below it.
+    final onSubsidy = _subsidyLine.hasMatch(line);
+    if (onSubsidy || afterSubsidy || _minus.hasMatch(line)) {
+      subsidies.addAll(paid);
+    }
+    if (_totalWord.hasMatch(line) && !_notTotal.hasMatch(line)) {
+      totals.addAll(paid);
+    }
+    afterSubsidy = onSubsidy;
+  }
+  amounts.remove(0);
+  subsidies.remove(0);
+  for (final s in [prices, paidPrices]) {
+    s.removeWhere((n) => !_inRange(n, priceRange));
+  }
+
+  bool same(double a, double b) => (a - b).abs() <= 0.05;
+  double round(double v, int places) => double.parse(v.toStringAsFixed(places));
+
+  // Market amount - subsidy = paid, with all three printed.
+  final bills = [
+    for (final market in amounts)
+      for (final off in subsidies)
+        for (final paid in amounts)
+          if ((market - off - paid).abs() < 0.005) (market: market, paid: paid),
+  ];
+  final paid = {for (final b in bills) b.paid, ...totals};
+  // Most first: the litres pumped can be a hair over the litres subsidised.
+  final pumped = liters.where((n) => _inRange(n, _litersRange)).toList()
+    ..sort((a, b) => b.compareTo(a));
+
+  for (final l in pumped) {
+    // The market amount for these litres, when it was read.
+    final market = amounts
+        .where((a) => prices.any((p) => same(l * p, a)))
+        .toSet();
+    for (final p in paidPrices) {
+      final t = {
+        ...paid,
+        // These litres are right, so the line saying what was paid can be
+        // unlabelled, or missing if the subsidy gives the same answer.
+        for (final m in market) ...[
+          ...amounts.where((a) => a < m),
+          for (final off in subsidies) round(m - off, money.decimals),
+        ],
+      }.where((t) => same(l * p, t)).firstOrNull;
+      if (t != null) return (liters: l, price: p, total: t);
+    }
+    // Partly over the quota, or the subsidised price wasn't readable: what a
+    // litre came to overall.
+    for (final p in prices) {
+      for (final off in subsidies) {
+        for (final t in paid) {
+          if (t > 0 && same(l * p - off, t)) {
+            return (liters: l, price: round(t / l, money.decimals), total: t);
+          }
+        }
+      }
+    }
+  }
+  // No readable litres, but both prices give the same answer.
+  for (final b in bills) {
+    for (final p in paidPrices) {
+      for (final market in prices) {
+        if (market > p && same(b.market / market, b.paid / p)) {
+          return (liters: round(b.paid / p, 2), price: p, total: b.paid);
+        }
+      }
+    }
+  }
+  return (liters: null, price: null, total: null);
+}
+
 FuelReceipt parseFuelReceipt(
   String text, {
   DateTime? now,
@@ -128,13 +274,32 @@ FuelReceipt parseFuelReceipt(
   final priceRange = (money.litre * 0.25, money.litre * 10);
   final totalRange = (money.litre * 0.5, money.litre * 1000);
   final today = now ?? DateTime.now();
-  final lines = [
+  // As printed, for the date; [lines] has its decimal points tidied.
+  final printed = [
     for (final l in text.split(RegExp(r'\r?\n')))
       // Before upper-casing too, so a lowercase l still reads as 1.
       if (l.trim().isNotEmpty)
         _fixDigits(_fixDigits(l.trim()).toUpperCase())
             .replaceAllMapped(_poundForL, (m) => 'L @'),
   ];
+  final lines = money.whole
+      ? printed
+      : [
+          for (final l in printed)
+            l
+                .replaceAllMapped(_loosePoint, (m) => '${m[1]}.${m[2]}')
+                .replaceAll(_looseLtr, 'LTR'),
+        ];
+
+  if (_subsidised(lines, money, priceRange) case final s?) {
+    return FuelReceipt(
+      liters: s.liters,
+      pricePerLiter: s.price,
+      total: s.total,
+      date: _date(printed, today),
+      station: _station(lines),
+    );
+  }
 
   double? liters;
   double? price;
@@ -165,9 +330,12 @@ FuelReceipt parseFuelReceipt(
     if (price == null &&
         _priceWord.hasMatch(line) &&
         !(money.whole && _totalWord.hasMatch(line))) {
-      final v = amounts
-          .where((n) => _inRange(n, priceRange) && n != liters)
-          .firstOrNull;
+      // "7.130 L @ 3.18": the price is after the @, even with the L misread.
+      final after = line.substring(line.indexOf('@') + 1);
+      final v = [
+        ...money.whole ? _wholeNumbers(after) : _numbers(after),
+        ...amounts,
+      ].where((n) => _inRange(n, priceRange) && n != liters).firstOrNull;
       if (v != null) price = v;
     }
 
@@ -220,7 +388,7 @@ FuelReceipt parseFuelReceipt(
     liters: liters,
     pricePerLiter: price,
     total: total,
-    date: _date(lines, today),
+    date: _date(printed, today),
     station: _station(lines),
   );
 }
@@ -259,7 +427,7 @@ DateTime? _date(List<String> lines, DateTime today) {
   // Day first, as printed in Malaysia.
   final dmy = RegExp(r'\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b');
   final dMonY = RegExp(
-    r'\b(\d{1,2})[\s-]?([A-Z]{3})[A-Z]*[\s-]?(\d{4}|\d{2})\b',
+    r'\b(\d{1,2})[\s/-]?([A-Z0][A-Z]{2})[A-Z]*[\s/-]?(\d{4}|\d{2})\b',
   );
 
   for (final line in lines) {
