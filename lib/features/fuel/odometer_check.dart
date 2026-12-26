@@ -57,7 +57,7 @@ String? odometerDoubt(
 
 /// Asks about a reading that doesn't fit; true when it is fine to save.
 /// The record being edited is left out by its id, and [was] is the reading
-/// it had.
+/// it had. [effect] says what else saving it changes.
 Future<bool> readingIsFine(
   BuildContext context,
   AppDatabase db,
@@ -68,6 +68,7 @@ Future<bool> readingIsFine(
   int? fuelId,
   int? visitId,
   int? tyreId,
+  String? effect,
 }) async {
   if (km == null) return true;
   final units = unitsOf(context);
@@ -89,5 +90,9 @@ Future<bool> readingIsFine(
   );
   if (doubt == null) return true;
   if (!context.mounted) return false;
-  return confirmSave(context, title: 'Check the odometer', message: doubt);
+  return confirmSave(
+    context,
+    title: 'Check the odometer',
+    message: [doubt, ?effect].join(' '),
+  );
 }

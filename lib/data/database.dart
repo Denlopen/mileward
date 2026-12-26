@@ -484,7 +484,7 @@ class AppDatabase extends _$AppDatabase {
   /// Runs [write] on a record of [vehicleId] and keeps the car's odometer in
   /// step: a higher reading [now] moves it up. If the car got its figure
   /// from the reading this record had [before], correcting or deleting the
-  /// record brings it back to the highest one left.
+  /// record brings it back to the highest one left; other edits leave it be.
   Future<T> _withReading<T>(
     int vehicleId,
     Future<T> Function() write, {
@@ -494,7 +494,7 @@ class AppDatabase extends _$AppDatabase {
     final result = await write();
     final car = await vehicleById(vehicleId);
     if (car == null) return result;
-    final km = before == car.odometerKm
+    final km = before == car.odometerKm && before != now
         ? await _highestReading(vehicleId)
         : (now != null && now > car.odometerKm ? now : null);
     if (km != null && km != car.odometerKm) {

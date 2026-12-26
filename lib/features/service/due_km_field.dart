@@ -59,7 +59,7 @@ class DueKmField extends StatelessWidget {
               label,
               suffix: units.distanceUnit,
               helper: _outcome(due, at, car),
-            ),
+            ).copyWith(helperMaxLines: 2),
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: textInputAction,
@@ -88,13 +88,15 @@ class DueKmField extends StatelessWidget {
     },
   );
 
-  /// How far off [due] is, or null when there is nothing to count from.
+  /// How far off [due] is, or null when there is nothing to count from. Names
+  /// the vehicle's reading when it isn't the one typed for the service.
   String? _outcome(int? due, int? at, int car) {
     if (due == null || car == 0 || (at != null && due <= at)) return null;
     final left = due - car;
-    if (left == 0) return 'Due now';
+    final from = at == car ? '' : ', now at ${units.distance(car)}';
+    if (left == 0) return 'Due now$from';
     return left > 0
-        ? '${units.distance(left)} left'
-        : '${units.distance(-left)} overdue';
+        ? '${units.distance(left)} left$from'
+        : '${units.distance(-left)} overdue$from';
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,6 +63,10 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
 
   int _carKm = 0;
 
+  /// The highest of the car's other logged readings, and of those from today.
+  int _othersKm = 0;
+  int _todayKm = 0;
+
   ServiceVisit? _original;
   bool _loading = true;
   bool _saving = false;
@@ -80,13 +86,20 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
 
   Future<void> _load() async {
     final db = ref.read(databaseProvider);
-    final (vehicle, visits) = await (
+    final (vehicle, visits, others) = await (
       db.vehicleById(widget.vehicleId),
       db.watchServiceVisits(widget.vehicleId).first,
+      db.readings(widget.vehicleId, exceptVisit: widget.logId),
     ).wait;
     _kind = VehicleKind.of(vehicle?.vehicleType);
     _carKm = vehicle?.odometerKm ?? 0;
     _visits = visits;
+    for (final r in others) {
+      _othersKm = math.max(_othersKm, r.km);
+      if (DateUtils.isSameDay(r.date.toLocal(), DateTime.now())) {
+        _todayKm = math.max(_todayKm, r.km);
+      }
+    }
     if (_editing) {
       _original = _visits.firstWhere(
         (v) => v.id == widget.logId,
@@ -106,6 +119,35 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  int? get _typedKm =>
+      _units.readKm(_odometer.text, was: _original?.odometerKm);
+
+  /// Whether the reading and its day are as they were saved. By the day: an
+  /// older record can carry a time too.
+  bool get _sameReading =>
+      _original != null &&
+      _original!.odometerKm == _typedKm &&
+      DateUtils.isSameDay(_original!.date.toLocal(), _date);
+
+  /// A reading taken today is the car's own, even below the one it had.
+  bool get _setsCar =>
+      _typedKm != null &&
+      !_sameReading &&
+      DateUtils.isSameDay(_date, DateTime.now());
+
+  /// What the car will read once this is saved, which Home counts from.
+  int get _carAfter {
+    final km = _typedKm ?? 0;
+    if (_sameReading) return _carKm;
+    if (_setsCar) return math.max(km, _todayKm);
+    // The car had its figure from this visit, so it follows the correction.
+    if (_original != null && _original!.odometerKm == _carKm) {
+      final left = math.max(km, _othersKm);
+      return left == 0 ? _carKm : left;
+    }
+    return math.max(km, _carKm);
+  }
+
   @override
   void dispose() {
     _odometer.dispose();
@@ -123,17 +165,14 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     }
     final db = ref.read(databaseProvider);
     final date = _date;
-    final km = _units.readKm(_odometer.text, was: _original?.odometerKm);
+    final km = _typedKm;
     final cost = _money.parse(_cost.text);
     final discount = _money.parse(_discount.text);
     final nextKm = _units.readKm(_nextKm.text, was: _original?.nextDueKm);
     setState(() => _saving = true);
 
-    // By the day: an older record can carry a time too.
-    final same =
-        _original?.odometerKm == km &&
-        DateUtils.isSameDay(_original?.date.toLocal(), date);
-    if (!same &&
+    final carKm = _setsCar ? _carAfter : null;
+    if (!_sameReading &&
         !await readingIsFine(
           context,
           db,
@@ -142,43 +181,61 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
           date: date,
           was: _original?.odometerKm,
           visitId: widget.logId,
+          effect: carKm != null && carKm < _carKm
+              ? 'Saving sets the ${_kind.noun} to ${_units.distance(carKm)}.'
+              : null,
         )) {
       if (mounted) setState(() => _saving = false);
       return;
     }
 
-    if (_editing) {
-      await db.updateServiceVisit(
-        widget.logId!,
-        ServiceVisitsCompanion(
-          id: Value(widget.logId!),
-          vehicleId: Value(widget.vehicleId),
-          date: Value(date),
-          odometerKm: Value(km),
-          type: Value(_type),
-          cost: Value(cost),
-          discount: Value(discount),
-          notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
-          createdAt: Value(_original!.createdAt),
-          nextDueKm: Value(nextKm),
-          nextDueDate: Value(_nextDate),
-        ),
-      );
-    } else {
-      await db.insertServiceVisit(
-        ServiceVisitsCompanion.insert(
-          vehicleId: widget.vehicleId,
-          date: date,
-          odometerKm: Value(km),
-          type: Value(_type),
-          cost: Value(cost),
-          discount: Value(discount),
-          notes: Value(_notes.text.trim().isEmpty ? null : _notes.text.trim()),
-          nextDueKm: Value(nextKm),
-          nextDueDate: Value(_nextDate),
-        ),
-      );
-    }
+    await db.transaction(() async {
+      if (_editing) {
+        await db.updateServiceVisit(
+          widget.logId!,
+          ServiceVisitsCompanion(
+            id: Value(widget.logId!),
+            vehicleId: Value(widget.vehicleId),
+            date: Value(date),
+            odometerKm: Value(km),
+            type: Value(_type),
+            cost: Value(cost),
+            discount: Value(discount),
+            notes: Value(
+              _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+            ),
+            createdAt: Value(_original!.createdAt),
+            nextDueKm: Value(nextKm),
+            nextDueDate: Value(_nextDate),
+          ),
+        );
+      } else {
+        await db.insertServiceVisit(
+          ServiceVisitsCompanion.insert(
+            vehicleId: widget.vehicleId,
+            date: date,
+            odometerKm: Value(km),
+            type: Value(_type),
+            cost: Value(cost),
+            discount: Value(discount),
+            notes: Value(
+              _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+            ),
+            nextDueKm: Value(nextKm),
+            nextDueDate: Value(_nextDate),
+          ),
+        );
+      }
+      if (carKm != null) {
+        await db.updateVehicle(
+          widget.vehicleId,
+          VehiclesCompanion(
+            odometerKm: Value(carKm),
+            odometerUpdatedAt: Value(DateTime.now()),
+          ),
+        );
+      }
+    });
     if (mounted) context.pop();
   }
 
@@ -369,7 +426,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
         units: _units,
         readings: _odometer,
         at: () => _units.readKm(_odometer.text),
-        now: () => _carKm,
+        now: () => _carAfter,
         textInputAction: TextInputAction.next,
         validator: _checkNext,
       ),
