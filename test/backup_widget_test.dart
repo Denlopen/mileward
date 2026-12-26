@@ -22,6 +22,9 @@ class FakeBackupFiles implements BackupFiles {
   bool cancelSave;
   String? savedName;
   Uint8List? savedBytes;
+  String? sharedName;
+  Uint8List? sharedBytes;
+  bool failShare = false;
 
   @override
   Future<bool> save(String fileName, Uint8List bytes) async {
@@ -29,6 +32,13 @@ class FakeBackupFiles implements BackupFiles {
     savedName = fileName;
     savedBytes = bytes;
     return true;
+  }
+
+  @override
+  Future<void> share(String fileName, Uint8List bytes) async {
+    if (failShare) throw Exception('no room');
+    sharedName = fileName;
+    sharedBytes = bytes;
   }
 
   @override
@@ -91,6 +101,35 @@ void main() {
     expect(counts['vehicles'], 2);
     await tester.runAsync(other.close);
 
+    await unmount(tester, db);
+  });
+
+  testWidgets('share hands the full backup to the share sheet', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() => seedEverything(db));
+    final files = FakeBackupFiles();
+    await pumpBackup(tester, db, files);
+
+    await tester.tap(find.text('Share backup'));
+    await settleDb(tester);
+
+    expect(files.sharedName, startsWith('mileward-backup-'));
+    expect(files.sharedName, endsWith('.json'));
+    expect(files.savedBytes, isNull);
+    // The other app may still be dropped out of, so nothing is claimed.
+    expect(find.byType(SnackBar), findsNothing);
+
+    final other = AppDatabase(NativeDatabase.memory());
+    final counts = (await tester.runAsync(
+      () => restoreBackup(other, jsonDecode(utf8.decode(files.sharedBytes!))),
+    ))!;
+    expect(counts['vehicles'], 2);
+    await tester.runAsync(other.close);
+
+    files.failShare = true;
+    await tester.tap(find.text('Share backup'));
+    await settleDb(tester);
+    expect(find.textContaining('Could not share the backup'), findsOneWidget);
     await unmount(tester, db);
   });
 

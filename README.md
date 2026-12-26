@@ -25,7 +25,8 @@ No account, no cloud, no tracking.
 - **Insights:** spending by category, cost of ownership and a care score
 - **Receipt scanning:** fills in a fuel fill-up from a photo of the receipt
 - **Warning-light guide:** what the lights on your dashboard mean
-- **Backup and restore:** one file that you keep wherever you like
+- **Backup and restore:** one file that you keep wherever you like, or share to
+  Nextcloud or another app
 - **Currencies:** pick your own from a full list
 - **Units:** kilometres or miles, litres or US gallons
 - Light and dark mode
@@ -37,8 +38,9 @@ The app is in English only for now.
 - The Android app doesn't ask for internet permission, so it can't send your
   records anywhere.
 - Android's automatic backup to your Google account is turned off. The only
-  backups are the files you export yourself, so export one before you change
-  phones or uninstall the app.
+  backups are the files you export or share yourself, so make one before you
+  change phones or uninstall the app. When you share one, the app you pick does
+  the uploading.
 - Receipts are read on the phone by [Tesseract](https://github.com/tesseract-ocr/tesseract),
   which is open source and works offline.
 

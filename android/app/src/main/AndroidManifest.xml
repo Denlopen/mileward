@@ -8,7 +8,7 @@
          from flutter_local_notifications.) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- No allowBackup: Android would otherwise copy the logbook to the
-         owner's Google account. Backups are files they export themselves. -->
+         owner's Google account. Backups are files they export or share themselves. -->
     <!-- Predictive back (Android 14+): lets the system preview a back
          gesture and lets page transitions follow the swipe. Routes that do
          not handle it still pop normally, so nothing regresses. -->
@@ -40,6 +40,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Share backup: lets the app picked in the share sheet read that
+             one file. -->
+        <provider
+            android:name=".BackupProvider"
+            android:authorities="${applicationId}.backups"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_backups" />
+        </provider>
         <!-- flutter_local_notifications: show scheduled reminders, and
              restore them after a reboot or app update. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

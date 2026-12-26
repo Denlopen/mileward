@@ -192,6 +192,7 @@ void main() {
     await pumpScreen(tester, db, const BackupScreen());
 
     expect(find.text('Backup & restore'), findsOneWidget);
+    expect(find.text('Share backup'), findsOneWidget);
     expect(find.text('Export backup'), findsOneWidget);
     expect(find.text('Import backup'), findsOneWidget);
 

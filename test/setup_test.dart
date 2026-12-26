@@ -25,6 +25,9 @@ import 'backup_fixtures.dart';
 import 'helpers.dart';
 
 class _Files implements BackupFiles {
+  @override
+  Future<void> share(String fileName, Uint8List bytes) async {}
+
   _Files(this.bytes);
   final Uint8List bytes;
 

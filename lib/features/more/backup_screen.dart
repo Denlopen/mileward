@@ -1,9 +1,12 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../data/backup.dart';
 import '../../data/providers.dart';
@@ -17,10 +20,14 @@ import 'currency.dart';
 import 'units.dart';
 
 /// Where backup files are saved to and opened from. The real one uses the
-/// system file picker; tests override [backupFilesProvider] with a fake.
+/// system's file picker and share sheet; tests override [backupFilesProvider] with a fake.
 abstract class BackupFiles {
   /// Lets the user save [bytes] as [fileName]. False when cancelled.
   Future<bool> save(String fileName, Uint8List bytes);
+
+  /// Offers [bytes], as [fileName], to the user's other apps. Android doesn't
+  /// say what became of it.
+  Future<void> share(String fileName, Uint8List bytes);
 
   /// Lets the user pick a file. Null when cancelled.
   Future<Uint8List?> open();
@@ -38,6 +45,21 @@ class SystemBackupFiles implements BackupFiles {
         dialogTitle: 'Save backup',
       ) !=
       null;
+
+  @override
+  Future<void> share(String fileName, Uint8List bytes) async {
+    // The folder BackupProvider.kt lets the picked app read from. Only the
+    // latest backup stays in it.
+    final folder = Directory(
+      '${(await getTemporaryDirectory()).path}/shared_backups',
+    );
+    if (await folder.exists()) await folder.delete(recursive: true);
+    await folder.create(recursive: true);
+    final file = File('${folder.path}/$fileName');
+    await file.writeAsBytes(bytes, flush: true);
+    await const MethodChannel('mileward/backup')
+        .invokeMethod<void>('share', {'path': file.path});
+  }
 
   @override
   Future<Uint8List?> open() async {
@@ -78,14 +100,29 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     }
   }
 
+  Future<Uint8List> _backup() async {
+    final json = await exportBackup(
+      ref.read(databaseProvider),
+      currency: ref.read(currencyProvider).code,
+      units: ref.read(unitsProvider).name,
+    );
+    return utf8.encode(jsonEncode(json));
+  }
+
+  Future<void> _share() => _run(() async {
+    try {
+      final bytes = await _backup();
+      await ref
+          .read(backupFilesProvider)
+          .share(backupFileName(DateTime.now()), bytes);
+    } catch (e) {
+      _message('Could not share the backup: $e');
+    }
+  });
+
   Future<void> _export() => _run(() async {
     try {
-      final json = await exportBackup(
-        ref.read(databaseProvider),
-        currency: ref.read(currencyProvider).code,
-        units: ref.read(unitsProvider).name,
-      );
-      final bytes = Uint8List.fromList(utf8.encode(jsonEncode(json)));
+      final bytes = await _backup();
       final saved = await ref
           .read(backupFilesProvider)
           .save(backupFileName(DateTime.now()), bytes);
@@ -199,17 +236,25 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
             const GroupHeader('Backup'),
             GroupedList(
               children: [
+                if (defaultTargetPlatform == TargetPlatform.android)
+                  GroupedTile(
+                    icon: Icons.ios_share_rounded,
+                    title: 'Share backup',
+                    subtitle: 'To Nextcloud or another app',
+                    onTap: _busy ? null : _share,
+                  ),
                 GroupedTile(
-                  icon: Icons.ios_share_rounded,
+                  icon: Icons.save_alt_rounded,
                   title: 'Export backup',
+                  subtitle: 'Save it as a file',
                   onTap: _busy ? null : _export,
                 ),
               ],
             ),
             footnote(
-              'Saves all vehicles and records as one file. Keep a copy off '
-              'this phone, such as on a computer or cloud drive, so it '
-              'survives losing or resetting the phone.',
+              'A backup is one file with all vehicles and records. Keep a copy '
+              'off this phone, so it survives losing or resetting it. Mileward '
+              'never goes online: the app you share with does the uploading.',
             ),
             const GroupHeader('Restore'),
             GroupedList(
