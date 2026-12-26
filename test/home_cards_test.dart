@@ -138,6 +138,7 @@ void main() {
     },
     (t, v) async {
       expect(find.text('No due date'), findsOneWidget);
+      expect(find.text('Set another due date'), findsNothing);
       await openSet(t);
       expect(find.text('Last done 28 Nov 2026'), findsOneWidget);
       await pick(t, 'Coolant');
@@ -180,6 +181,24 @@ void main() {
       );
       expect(saved.last.notes, 'Flushed');
       expect(car!.odometerKm, 48210);
+
+      // The rest can follow, until each one has its own.
+      final another = find.widgetWithText(BentoListRow, 'Set another due date');
+      for (final (service, km) in [
+        ('Battery', '90000'),
+        ('Inspection', '95000'),
+      ]) {
+        await tapVisible(t, another);
+        await settle(t);
+        expect(find.text('Which service?'), findsOneWidget);
+        expect(find.widgetWithText(GroupedTile, 'Coolant'), findsNothing);
+        await pick(t, service);
+        await t.enterText(field, km);
+        await tapVisible(t, save);
+        await settle(t);
+        await settle(t);
+      }
+      expect(another, findsNothing);
     },
   );
 

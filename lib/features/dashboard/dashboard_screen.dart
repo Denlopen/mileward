@@ -24,6 +24,7 @@ import 'due_items.dart';
 import '../health/cover_logic.dart';
 import '../../design/dates.dart';
 import 'glance_logic.dart';
+import '../service/service_due.dart';
 import '../service/set_due_sheet.dart';
 import '../health/tyre_glance.dart';
 
@@ -219,7 +220,7 @@ class _DueCard extends StatelessWidget {
   final Vehicle vehicle;
   final DateTime now;
 
-  /// To pick from when no service has a due point.
+  /// To pick from when a service has no due point.
   final List<ServiceVisit> visits;
 
   @override
@@ -237,6 +238,11 @@ class _DueCard extends StatelessWidget {
       if (services.isEmpty && lead?.kind != DueKind.service)
         (DueKind.service, null),
     ];
+    final logged = latestOfEach(visits);
+    // With no service counting down, the Service row already offers this.
+    final unset = items.any((it) => it.kind == DueKind.service)
+        ? logged.where((v) => !hasDue(v)).toList()
+        : const <ServiceVisit>[];
     return BentoCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -256,7 +262,7 @@ class _DueCard extends StatelessWidget {
                     item: it,
                     vehicleId: vehicle.id,
                     now: now,
-                    visits: visits,
+                    services: logged,
                     // A red lead already ends in a hard edge.
                     divider: i > 0 || lead?.urgency != DueUrgency.overdue,
                   ),
@@ -267,6 +273,17 @@ class _DueCard extends StatelessWidget {
                     divider: true,
                     onTap: () =>
                         context.push('/history/log?vehicle=${vehicle.id}'),
+                  ),
+                if (unset.isNotEmpty)
+                  BentoListRow(
+                    title: 'Set another due date',
+                    muted: true,
+                    divider: true,
+                    onTap: () => showSetDueSheet(
+                      context,
+                      vehicleId: vehicle.id,
+                      services: unset,
+                    ),
                   ),
               ],
             ),
@@ -533,7 +550,7 @@ class _DueRow extends StatelessWidget {
     required this.item,
     required this.vehicleId,
     required this.now,
-    required this.visits,
+    required this.services,
     required this.divider,
   });
   final DueKind kind;
@@ -541,8 +558,8 @@ class _DueRow extends StatelessWidget {
   final int vehicleId;
   final DateTime now;
 
-  /// To pick from when no service has a due point.
-  final List<ServiceVisit> visits;
+  /// The latest visit of each, to pick from when none has a due point.
+  final List<ServiceVisit> services;
   final bool divider;
 
   @override
@@ -557,7 +574,7 @@ class _DueRow extends StatelessWidget {
           DueKind.insurance => 'Insurance',
           DueKind.roadTax => 'Road tax',
         };
-    if (it == null && kind == DueKind.service && visits.isNotEmpty) {
+    if (it == null && kind == DueKind.service && services.isNotEmpty) {
       // Never guessed: the owner says which service, and when.
       return BentoListRow(
         title: label,
@@ -566,7 +583,7 @@ class _DueRow extends StatelessWidget {
         muted: true,
         divider: divider,
         onTap: () =>
-            showSetDueSheet(context, vehicleId: vehicleId, visits: visits),
+            showSetDueSheet(context, vehicleId: vehicleId, services: services),
       );
     }
     if (it == null) {

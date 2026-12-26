@@ -6,15 +6,15 @@ import '../../design/dates.dart';
 import '../../widgets/card_expand.dart';
 import '../../widgets/glass_sheet.dart';
 import '../../widgets/grouped.dart';
-import 'service_due.dart';
 import 'service_form_logic.dart';
 
-/// Asks which service to set a due date for: each one logged, or another.
+/// Asks which service to set a due date for: one of [services], each given as
+/// its latest visit, or another.
 /// Called from a row's tap; the page picked here closes back into that row.
 void showSetDueSheet(
   BuildContext context, {
   required int vehicleId,
-  required List<ServiceVisit> visits,
+  required List<ServiceVisit> services,
 }) {
   final row = CardLaunch.origin;
   showGlassSheet<void>(
@@ -34,7 +34,7 @@ void showSetDueSheet(
         child: GroupedList(
           separatorInset: 16,
           children: [
-            for (final v in latestOfEach(visits))
+            for (final v in services)
               GroupedTile(
                 title: visitTitle(v),
                 subtitle: 'Last done ${fmtDate.format(v.date)}',
