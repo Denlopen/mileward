@@ -302,25 +302,47 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                 lastDate: DateTime.now(),
                 onChanged: (d) => setState(() => _date = d),
               ),
-              TextFormField(
-                controller: _odometer,
-                decoration:
-                    fieldDeco(
-                      'Odometer',
-                      suffix: _units.distanceUnit,
-                      helper: 'Reading at this fill-up',
-                    ).copyWith(
-                      suffixIcon: IconButton(
-                        key: const Key('fuel-scan-odometer'),
-                        tooltip: 'Scan the odometer',
-                        onPressed: _scanning || _saving ? null : _scanOdometer,
-                        icon: const Icon(Icons.photo_camera_outlined, size: 22),
+              Row(
+                // Stays level with the number when an error adds a line.
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _odometer,
+                      decoration: fieldDeco(
+                        'Odometer',
+                        suffix: _units.distanceUnit,
+                        helper: 'Reading at this fill-up',
                       ),
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      textInputAction: TextInputAction.next,
+                      validator: (raw) => validateOdometer(raw, _units),
                     ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                textInputAction: TextInputAction.next,
-                validator: (raw) => validateOdometer(raw, _units),
+                  ),
+                  const SizedBox(width: 12),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: IconButton.filledTonal(
+                      key: const Key('fuel-scan-odometer'),
+                      tooltip: 'Scan the odometer',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .primaryContainer,
+                        foregroundColor: Theme.of(context)
+                            .colorScheme
+                            .onPrimaryContainer,
+                        fixedSize: const Size.square(44),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                        ),
+                      ),
+                      onPressed: _scanning || _saving ? null : _scanOdometer,
+                      icon: const Icon(Icons.photo_camera_outlined, size: 22),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
