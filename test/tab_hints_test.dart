@@ -192,12 +192,47 @@ void main() {
     await settle(tester);
     await settle(tester);
     none();
-    await tester.tap(find.text('Skip'));
-    await settle(tester);
+    for (final s in TourStop.values) {
+      await tester.tap(find.text(s == TourStop.values.last ? 'Done' : 'Next'));
+      await settle(tester);
+    }
     await open(tester, 'Fuel');
     expect(note(TabHint.fuel), findsOneWidget);
     await unmount(tester, db);
   });
+
+  for (final (how, stops) in const [('Skip', 0), ('Skip', 2), ('Back', 0)]) {
+    testWidgets('$how after $stops stops leaves the hints out too', (
+      tester,
+    ) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await addRecords(tester, db, await addHatch(tester, db));
+      await start(tester, db, tour: true);
+      for (var i = 0; i < stops; i++) {
+        await tester.tap(find.text('Next'));
+        await settle(tester);
+      }
+      expect(find.text('Skip'), findsOneWidget);
+      if (how == 'Skip') {
+        await tester.tap(find.text('Skip'));
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await settle(tester);
+      expect(find.text('Skip'), findsNothing);
+      for (final tab in tabs.keys) {
+        await open(tester, tab);
+        none();
+      }
+      // Nor on the next start.
+      await start(tester, db);
+      for (final tab in tabs.keys) {
+        await open(tester, tab);
+        none();
+      }
+      await unmount(tester, db);
+    });
+  }
 
   for (final (size, text) in const [
     (Size(411, 890), 1.0),

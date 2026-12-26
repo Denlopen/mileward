@@ -11,6 +11,7 @@ import '../../theme.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/glass_dialog.dart';
 import '../../widgets/spring_card.dart' show kOpenSpring;
+import 'tab_hints.dart';
 
 /// The first tour: a light moves over Home from one real control to the
 /// next, with a line about each. It runs once, when there is a car to show,
@@ -171,7 +172,7 @@ class _TourStarterState extends ConsumerState<TourStarter> {
     _running = true;
     await _bringIntoView(context, TourStop.values.first);
     if (!mounted) return;
-    await showGeneralDialog<void>(
+    final finished = await showGeneralDialog<bool>(
       context: context,
       barrierColor: Colors.transparent,
       transitionDuration: const Duration(milliseconds: 320),
@@ -180,7 +181,10 @@ class _TourStarterState extends ConsumerState<TourStarter> {
       pageBuilder: (_, animation, _) => _TourView(animation: animation),
     );
     _running = false;
-    if (mounted) await ref.read(tourProvider.notifier).done();
+    if (!mounted) return;
+    // Whoever skips the tour doesn't want the rest of it tab by tab.
+    if (finished != true) unawaited(ref.read(tabHintsProvider.notifier).skip());
+    await ref.read(tourProvider.notifier).done();
   }
 
   @override
@@ -261,7 +265,7 @@ class _TourViewState extends State<_TourView>
 
   void _close() {
     if (ModalRoute.of(context)?.isCurrent ?? false) {
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(_last);
     }
   }
 

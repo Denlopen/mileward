@@ -15,7 +15,8 @@ import 'tour.dart';
 
 /// The quiet half of the tour: the first time a tab is opened with something
 /// on it, a line about it floats over the tab bar for a moment. Nothing is
-/// dimmed or held up, and each line is shown once.
+/// dimmed or held up, and each line is shown once. Skipping the tour skips
+/// these too.
 enum TabHint {
   history('Tap a visit to see or change it. Swipe sideways to switch tabs.'),
   fuel('Tap + then Fill-up to scan a receipt instead of typing it in.'),
@@ -55,8 +56,11 @@ class TabHints extends AsyncNotifier<Set<TabHint>> {
 
   void replay() => state = AsyncData(TabHint.values.toSet());
 
-  Future<void> saw(TabHint hint) async {
-    final left = {...?state.value}..remove(hint);
+  Future<void> saw(TabHint hint) => _keep({...?state.value}..remove(hint));
+
+  Future<void> skip() => _keep(const {});
+
+  Future<void> _keep(Set<TabHint> left) async {
     state = AsyncData(left);
     try {
       final file = await _file();
