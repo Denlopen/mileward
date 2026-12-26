@@ -123,13 +123,24 @@ void main() {
       await tester.enterText(field, '48650');
       await settle(tester);
 
-      final icon = tester.getRect(camera);
+      // The tinted circle, not just the glyph in it.
+      final button = tester.getRect(
+        find.descendant(
+          of: find.byKey(const Key('scan-odometer')),
+          matching: find.byType(Material),
+        ),
+      );
       final unit = tester.getRect(
         find.descendant(of: field, matching: find.text('km')),
       );
-      expect(icon.center.dy, closeTo(unit.center.dy, 1.5));
-      expect(icon.right, closeTo(tester.getRect(field).right, 0.5));
-      expect(icon.left - unit.right, greaterThan(8));
+      expect(button.center.dy, closeTo(unit.center.dy, 1.5));
+      expect(button.right, closeTo(tester.getRect(field).right, 0.5));
+      expect(button.left - unit.right, greaterThan(8));
+
+      // A tap just off the circle opens it too.
+      await tester.tapAt(button.centerLeft - const Offset(6, 0));
+      await settle(tester);
+      expect(find.text('Choose from photos'), findsOneWidget);
       await unmount(tester, db);
     });
   }

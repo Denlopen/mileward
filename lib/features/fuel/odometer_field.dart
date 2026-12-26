@@ -82,46 +82,69 @@ class _OdometerFieldState extends ConsumerState<OdometerField> {
   }
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-    controller: widget.controller,
-    focusNode: _focus,
-    decoration:
-        fieldDeco(
-          widget.label,
-          suffix: unitsOf(context).distanceUnit,
-          helper: widget.helper,
-        ).copyWith(
-          // Icons are centred on the whole field. Once the label moves up,
-          // half its height down is level with the unit.
-          suffixIcon: ListenableBuilder(
-            listenable: Listenable.merge([widget.controller, _focus]),
-            builder: (context, child) => TweenAnimationBuilder(
-              // As long as the label takes.
-              duration: const Duration(milliseconds: 167),
-              curve: Curves.fastOutSlowIn,
-              tween: Tween<double>(
-                end: widget.controller.text.isEmpty && !_focus.hasFocus
-                    ? 0
-                    : MediaQuery.textScalerOf(context).scale(15) / 2,
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return TextFormField(
+      controller: widget.controller,
+      focusNode: _focus,
+      decoration:
+          fieldDeco(
+            widget.label,
+            suffix: unitsOf(context).distanceUnit,
+            helper: widget.helper,
+          ).copyWith(
+            // Icons are centred on the whole field. Once the label moves up,
+            // half its height down is level with the unit.
+            suffixIcon: ListenableBuilder(
+              listenable: Listenable.merge([widget.controller, _focus]),
+              builder: (context, child) => TweenAnimationBuilder(
+                // As long as the label takes.
+                duration: const Duration(milliseconds: 167),
+                curve: Curves.fastOutSlowIn,
+                tween: Tween<double>(
+                  end: widget.controller.text.isEmpty && !_focus.hasFocus
+                      ? 0
+                      : MediaQuery.textScalerOf(context).scale(15) / 2,
+                ),
+                builder: (_, down, child) =>
+                    Transform.translate(offset: Offset(0, down), child: child),
+                child: child,
               ),
-              builder: (_, down, child) =>
-                  Transform.translate(offset: Offset(0, down), child: child),
-              child: child,
-            ),
-            child: IconButton(
-              key: const Key('scan-odometer'),
-              tooltip: 'Scan the odometer',
-              // Ends where the other rows do.
-              padding: EdgeInsets.zero,
-              alignment: Alignment.centerRight,
-              onPressed: widget.enabled ? _scan : null,
-              icon: const Icon(Icons.photo_camera_outlined, size: 22),
+              // Taps just off the circle count too.
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: widget.enabled ? _scan : null,
+                child: SizedBox.square(
+                  dimension: kMinInteractiveDimension,
+                  child: Align(
+                    // Ends where the other rows do.
+                    alignment: Alignment.centerRight,
+                    child: IconButton(
+                      key: const Key('scan-odometer'),
+                      tooltip: 'Scan the odometer',
+                      // Tinted like the cards' buttons: the plain icons in
+                      // other rows are not buttons of their own.
+                      style: IconButton.styleFrom(
+                        backgroundColor: accent.withValues(alpha: 0.12),
+                        foregroundColor: accent,
+                        fixedSize: const Size.square(36),
+                        minimumSize: const Size.square(36),
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: widget.enabled ? _scan : null,
+                      icon: const Icon(Icons.photo_camera_outlined, size: 20),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-    keyboardType: TextInputType.number,
-    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-    textInputAction: widget.textInputAction,
-    validator: widget.validator,
-  );
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      textInputAction: widget.textInputAction,
+      validator: widget.validator,
+    );
+  }
 }
