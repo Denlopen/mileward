@@ -24,6 +24,8 @@ No account, no cloud, no tracking.
 - **Reminders:** notifications before a service or renewal is due
 - **Insights:** spending by category, cost of ownership and a care score
 - **Receipt scanning:** fills in a fuel fill-up from a photo of the receipt
+- **Odometer scanning:** reads the mileage for a fill-up from a photo of the
+  dashboard, for you to check
 - **Warning-light guide:** what the lights on your dashboard mean
 - **Backup and restore:** one file that you keep wherever you like, or share to
   Nextcloud or another app
@@ -44,7 +46,7 @@ The app is in English only for now.
 - Receipts are read on the phone by [Tesseract](https://github.com/tesseract-ocr/tesseract),
   which is open source and works offline.
 - Dashboard photos are read on the phone by [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s
-  models, also open source and offline. No screen uses this yet.
+  models, also open source and offline.
 
 ## Status
 

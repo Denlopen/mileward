@@ -276,7 +276,9 @@ class SaveButton extends StatelessWidget {
 
   final String label;
   final bool saving;
-  final VoidCallback onPressed;
+
+  /// Null while there is nothing to save yet.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => FilledButton(

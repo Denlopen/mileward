@@ -10,6 +10,8 @@ import '../../widgets/bento.dart';
 import '../../widgets/delete_section.dart';
 import 'fuel_form_logic.dart';
 import 'odometer_check.dart';
+import 'odometer_scan_screen.dart';
+import 'photo_source.dart';
 import 'receipt_parser.dart';
 import 'receipt_scanner.dart';
 import '../../widgets/form_group.dart';
@@ -19,8 +21,6 @@ import '../../design/units.dart';
 import '../more/currency.dart';
 import '../more/units.dart';
 import '../service/service_form_logic.dart' show validateCost;
-import '../../widgets/glass_sheet.dart';
-import '../../widgets/grouped.dart';
 import '../../widgets/units_scope.dart';
 
 /// Add ([logId] null) or edit an existing fuel log.
@@ -304,11 +304,19 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
               ),
               TextFormField(
                 controller: _odometer,
-                decoration: fieldDeco(
-                  'Odometer',
-                  suffix: _units.distanceUnit,
-                  helper: 'Reading at this fill-up',
-                ),
+                decoration:
+                    fieldDeco(
+                      'Odometer',
+                      suffix: _units.distanceUnit,
+                      helper: 'Reading at this fill-up',
+                    ).copyWith(
+                      suffixIcon: IconButton(
+                        key: const Key('fuel-scan-odometer'),
+                        tooltip: 'Scan the odometer',
+                        onPressed: _scanning || _saving ? null : _scanOdometer,
+                        icon: const Icon(Icons.photo_camera_outlined, size: 22),
+                      ),
+                    ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 textInputAction: TextInputAction.next,
@@ -429,28 +437,25 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
 
   bool _scanning = false;
 
+  /// Photo of the dashboard -> a number the user has checked -> the field.
+  Future<void> _scanOdometer() async {
+    final figure = await scanOdometer(
+      context,
+      ref,
+      vehicleId: widget.vehicleId,
+      date: _date,
+      was: _original?.odometerKm,
+      fuelId: widget.logId,
+    );
+    if (figure != null && mounted) {
+      setState(() => _odometer.text = '$figure');
+    }
+  }
+
   /// Photo of the receipt -> text on the device -> fields. Only values the
   /// receipt gave are filled; nothing is saved until the user taps save.
   Future<void> _scanReceipt() async {
-    final camera = await showGlassSheet<bool>(
-      context,
-      builder: (sheet) => GlassSheet(
-        child: GroupedList(
-          children: [
-            GroupedTile(
-              icon: Icons.photo_camera_outlined,
-              title: 'Take a photo',
-              onTap: () => Navigator.of(sheet).pop(true),
-            ),
-            GroupedTile(
-              icon: Icons.photo_library_outlined,
-              title: 'Choose from photos',
-              onTap: () => Navigator.of(sheet).pop(false),
-            ),
-          ],
-        ),
-      ),
-    );
+    final camera = await askPhotoSource(context);
     if (camera == null || !mounted) return;
 
     setState(() => _scanning = true);

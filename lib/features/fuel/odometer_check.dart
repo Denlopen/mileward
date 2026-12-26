@@ -55,6 +55,45 @@ String? odometerDoubt(
   return null;
 }
 
+/// A vehicle's readings, and the figure it shows itself if it can be trusted.
+typedef PastReadings = ({List<OdometerReading> readings, OdometerReading? car});
+
+/// What a reading on [vehicleId] is checked against. The record being edited
+/// is left out by its id, and [was] is the reading it had.
+Future<PastReadings> pastReadings(
+  AppDatabase db,
+  int vehicleId, {
+  int? was,
+  int? fuelId,
+  int? visitId,
+  int? tyreId,
+}) async {
+  final car = await db.vehicleById(vehicleId);
+  return (
+    readings: await db.readings(
+      vehicleId,
+      exceptFuel: fuelId,
+      exceptVisit: visitId,
+      exceptTyre: tyreId,
+    ),
+    // The car may have taken its figure from this very record.
+    car: car == null || car.odometerKm == 0 || car.odometerKm == was
+        ? null
+        : (date: car.odometerUpdatedAt ?? car.createdAt, km: car.odometerKm),
+  );
+}
+
+/// The highest of [past] on or before [date], or null when there is none.
+int? lastKm(PastReadings past, DateTime date) {
+  final day = DateUtils.dateOnly(date);
+  int? last;
+  for (final r in [...past.readings, ?past.car]) {
+    if (DateUtils.dateOnly(r.date.toLocal()).isAfter(day)) continue;
+    if (last == null || r.km > last) last = r.km;
+  }
+  return last;
+}
+
 /// Asks about a reading that doesn't fit; true when it is fine to save.
 /// The record being edited is left out by its id, and [was] is the reading
 /// it had. [effect] says what else saving it changes.
@@ -72,20 +111,19 @@ Future<bool> readingIsFine(
 }) async {
   if (km == null) return true;
   final units = unitsOf(context);
-  final car = await db.vehicleById(vehicleId);
+  final past = await pastReadings(
+    db,
+    vehicleId,
+    was: was,
+    fuelId: fuelId,
+    visitId: visitId,
+    tyreId: tyreId,
+  );
   final doubt = odometerDoubt(
     km,
     date,
-    await db.readings(
-      vehicleId,
-      exceptFuel: fuelId,
-      exceptVisit: visitId,
-      exceptTyre: tyreId,
-    ),
-    // The car may have taken its figure from this very record.
-    car: car == null || car.odometerKm == 0 || car.odometerKm == was
-        ? null
-        : (date: car.odometerUpdatedAt ?? car.createdAt, km: car.odometerKm),
+    past.readings,
+    car: past.car,
     units: units,
   );
   if (doubt == null) return true;
