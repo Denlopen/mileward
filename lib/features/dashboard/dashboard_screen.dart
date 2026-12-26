@@ -233,7 +233,10 @@ class _DueCard extends StatelessWidget {
     final more = services.length - _kServiceRows;
     final rest = <(DueKind, DueItem?)>[
       for (final k in const [DueKind.insurance, DueKind.roadTax])
-        if (k != lead?.kind) (k, items.where((it) => it.kind == k).firstOrNull),
+        if (k != lead?.kind &&
+            // Already named with the insurance.
+            !(k == DueKind.roadTax && items.any((it) => it.withRoadTax)))
+          (k, items.where((it) => it.kind == k).firstOrNull),
       for (final it in services.take(_kServiceRows)) (DueKind.service, it),
       if (services.isEmpty && lead?.kind != DueKind.service)
         (DueKind.service, null),
@@ -343,7 +346,10 @@ class _LeadItem extends StatelessWidget {
     final String label = switch (item.kind) {
       DueKind.service =>
         overdue ? '${item.name} overdue' : '${item.name} due in',
-      DueKind.insurance => overdue ? 'Insurance expired' : 'Insurance ends in',
+      DueKind.insurance =>
+        overdue
+            ? '${item.name} expired'
+            : '${item.name} ${item.withRoadTax ? 'end' : 'ends'} in',
       DueKind.roadTax => overdue ? 'Road tax expired' : 'Road tax ends in',
     };
 

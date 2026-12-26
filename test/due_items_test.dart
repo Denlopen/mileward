@@ -125,6 +125,19 @@ void main() {
       expect(r[1].detail, 'Expires today');
     });
 
+    test('insurance and road tax ending the same day are one item', () async {
+      await insurance(DateTime(2026, 12, 20), provider: 'Insurer A');
+      await roadTax(DateTime(2026, 12, 20));
+      final one = (await items()).single;
+      expect(one.kind, DueKind.insurance);
+      expect(one.name, 'Insurance and road tax');
+      expect(one.title, 'Insurance and road tax expire soon');
+      expect(one.detail, 'Expire 20 Dec 2026 · Insurer A');
+      // A day apart, each is its own.
+      await roadTax(DateTime(2026, 12, 21));
+      expect((await items()).map((e) => e.name), ['Insurance', 'Road tax']);
+    });
+
     test('only the latest active policy and latest road tax count', () async {
       await insurance(DateTime(2026, 12, 1)); // renewed below
       await insurance(DateTime(2027, 12, 1));
@@ -151,6 +164,47 @@ void main() {
         expect(r[1].detail, '500 km left');
       },
     );
+  });
+
+  testWidgets('dashboard shows insurance and road tax ending together as one', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    final v = await addHatch(tester, db);
+    final today = DateTime.now();
+    final ends = DateTime(today.year, today.month, today.day + 200);
+    await tester.runAsync(() async {
+      await db.insertInsurance(
+        InsuranceCompanion.insert(
+          vehicleId: v,
+          insuranceType: InsuranceType.comprehensive,
+          startDate: today,
+          expiryDate: ends,
+        ),
+      );
+      await db.insertRoadTax(
+        RoadTaxCompanion.insert(
+          vehicleId: v,
+          roadTaxType: RoadTaxType.privateVehicle,
+          expiryDate: ends,
+        ),
+      );
+    });
+    await pumpApp(tester, db);
+    expect(find.text('Insurance and road tax end in'), findsOneWidget);
+    expect(find.text('Insurance'), findsNothing);
+    expect(find.text('Road tax'), findsNothing);
+
+    // The road tax is still a tap away.
+    await tester.tap(find.text('Insurance and road tax end in'));
+    await settle(tester);
+    await tester.tap(find.text('Ends on the same day'));
+    await settle(tester);
+    expect(find.byType(RoadTaxScreen), findsOneWidget);
+    await unmount(tester, db);
   });
 
   testWidgets('dashboard lists service, insurance and road tax', (

@@ -3,7 +3,8 @@
 ///
 /// - Service: each one the owner gave a due point (see [currentDues]).
 /// - Insurance: the current policy's expiry (see [currentInsurance]).
-/// - Road tax: the latest record's expiry.
+/// - Road tax: the latest record's expiry. Ending on the same day as the
+///   insurance, the two are one item.
 ///
 /// Overdue items come first, then ones due within [kExpiringSoonDays] days (or
 /// [kDueSoonKm] km for a service), then the rest by date.
@@ -36,6 +37,7 @@ class DueItem {
     this.kmLeft,
     this.note,
     this.visit,
+    this.withRoadTax = false,
   });
 
   final DueKind kind;
@@ -55,10 +57,13 @@ class DueItem {
   /// Service only: the visit that says when the next one is due.
   final ServiceVisit? visit;
 
-  /// Short name: Insurance, Road tax, or the service, such as Coolant.
+  /// Insurance only: the road tax ends on the same day.
+  final bool withRoadTax;
+
+  /// Short name: Insurance, Road tax, both, or the service, such as Coolant.
   String get name => switch (kind) {
     DueKind.service => visit == null ? 'Service' : visitTitle(visit!),
-    DueKind.insurance => 'Insurance',
+    DueKind.insurance => withRoadTax ? 'Insurance and road tax' : 'Insurance',
     DueKind.roadTax => 'Road tax',
   };
 
@@ -80,27 +85,30 @@ DueItem? _expiry(
   String what,
   DateTime? expiry,
   String? extra,
-  DateTime now,
-) {
+  DateTime now, {
+  bool withRoadTax = false,
+}) {
   if (expiry == null) return null;
   final days = daysUntil(expiry, now);
   final urgency = _byDays(days);
+  final s = withRoadTax ? '' : 's';
   final when = switch (days) {
     < 0 => 'Expired ${fmtDate.format(expiry)}',
-    0 => 'Expires today',
-    _ => 'Expires ${fmtDate.format(expiry)}',
+    0 => 'Expire$s today',
+    _ => 'Expire$s ${fmtDate.format(expiry)}',
   };
   return DueItem(
     kind: kind,
     urgency: urgency,
     title: switch (urgency) {
       DueUrgency.overdue => '$what expired',
-      DueUrgency.soon => '$what expires soon',
+      DueUrgency.soon => '$what expire$s soon',
       DueUrgency.later => what,
     },
     detail: [when, ?extra].join(' · '),
     date: expiry,
     note: extra,
+    withRoadTax: withRoadTax,
   );
 }
 
@@ -151,16 +159,21 @@ List<DueItem> dueItems({
   }
 
   final insurance = currentInsurance(insurances);
+  final roadTax = currentRoadTax(roadTaxes);
+  final together =
+      insurance != null &&
+      roadTax != null &&
+      daysUntil(insurance.expiryDate, roadTax.expiryDate) == 0;
   final ins = _expiry(
     DueKind.insurance,
-    'Insurance',
+    together ? 'Insurance and road tax' : 'Insurance',
     insurance?.expiryDate,
     insurance?.provider,
     now,
+    withRoadTax: together,
   );
   if (ins != null) items.add(ins);
 
-  final roadTax = currentRoadTax(roadTaxes);
   final rt = _expiry(
     DueKind.roadTax,
     'Road tax',
@@ -168,7 +181,7 @@ List<DueItem> dueItems({
     null,
     now,
   );
-  if (rt != null) items.add(rt);
+  if (rt != null && !together) items.add(rt);
 
   // Most urgent first; within a level, whatever comes first. Only to put
   // them in order, distance counts as days at the rate the two "soon" limits

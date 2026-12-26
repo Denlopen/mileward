@@ -24,6 +24,9 @@ class InsuranceScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(insurancesProvider(vehicleId));
     final c = all.value == null ? null : currentInsurance(all.value!);
+    final roadTax = currentRoadTax(
+      ref.watch(roadTaxesProvider(vehicleId)).value ?? const [],
+    );
     final now = DateTime.now();
     return _CoverScaffold(
       title: 'Insurance',
@@ -60,6 +63,12 @@ class InsuranceScreen extends ConsumerWidget {
           notes: c.notes,
           editRoute: '/insurance/${c.id}/edit?vehicle=$vehicleId',
           renewRoute: '/insurance/new?vehicle=$vehicleId&renew=1',
+          // Home shows the two as one, and opens this page.
+          roadTaxRoute:
+              roadTax != null &&
+                  daysUntil(roadTax.expiryDate, c.expiryDate) == 0
+              ? '/road-tax?vehicle=$vehicleId'
+              : null,
           pastLabel: 'Past policies',
           past: [
             for (final p in past)
@@ -193,6 +202,7 @@ class _CoverDetail extends StatelessWidget {
     required this.renewRoute,
     required this.pastLabel,
     required this.past,
+    this.roadTaxRoute,
   });
 
   /// What the cover is, as in the page's title.
@@ -207,6 +217,9 @@ class _CoverDetail extends StatelessWidget {
   /// Corrects this record; [renewRoute] starts the next one.
   final String editRoute;
   final String renewRoute;
+
+  /// The road tax ending on the same day, if any.
+  final String? roadTaxRoute;
   final String pastLabel;
   final List<_Past> past;
 
@@ -309,6 +322,19 @@ class _CoverDetail extends StatelessWidget {
             label: 'Renew ${label.toLowerCase()}',
             path: renewRoute,
           ),
+          if (roadTaxRoute != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: BentoCard(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: BentoListRow(
+                  title: 'Road tax',
+                  subtitle: 'Ends on the same day',
+                  value: 'View',
+                  onTap: () => context.push(roadTaxRoute!),
+                ),
+              ),
+            ),
           // Edit sits with the details it changes, away from Renew.
           Padding(
             padding: const EdgeInsets.only(left: 4),
