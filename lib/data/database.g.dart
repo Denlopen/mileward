@@ -208,6 +208,17 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
     requiredDuringInsert: false,
     defaultValue: const Constant('car'),
   );
+  static const VerificationMeta _odometerBoxMeta = const VerificationMeta(
+    'odometerBox',
+  );
+  @override
+  late final GeneratedColumn<String> odometerBox = GeneratedColumn<String>(
+    'odometer_box',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -227,6 +238,7 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
     serviceIntervalKm,
     serviceIntervalMonths,
     vehicleType,
+    odometerBox,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -360,6 +372,15 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
         ),
       );
     }
+    if (data.containsKey('odometer_box')) {
+      context.handle(
+        _odometerBoxMeta,
+        odometerBox.isAcceptableOrUnknown(
+          data['odometer_box']!,
+          _odometerBoxMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -437,6 +458,10 @@ class $VehiclesTable extends Vehicles with TableInfo<$VehiclesTable, Vehicle> {
         DriftSqlType.string,
         data['${effectivePrefix}vehicle_type'],
       )!,
+      odometerBox: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}odometer_box'],
+      ),
     );
   }
 
@@ -482,6 +507,10 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
 
   /// The name of a `VehicleKind` (schema v12). Chosen once, when it is added.
   final String vehicleType;
+
+  /// Where the odometer was in the last dashboard photo (schema v14), as
+  /// written by `writeOdometerBox`. Null until one has been scanned.
+  final String? odometerBox;
   const Vehicle({
     required this.id,
     required this.make,
@@ -500,6 +529,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
     required this.serviceIntervalKm,
     required this.serviceIntervalMonths,
     required this.vehicleType,
+    this.odometerBox,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -533,6 +563,9 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
     map['service_interval_km'] = Variable<int>(serviceIntervalKm);
     map['service_interval_months'] = Variable<int>(serviceIntervalMonths);
     map['vehicle_type'] = Variable<String>(vehicleType);
+    if (!nullToAbsent || odometerBox != null) {
+      map['odometer_box'] = Variable<String>(odometerBox);
+    }
     return map;
   }
 
@@ -565,6 +598,9 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       serviceIntervalKm: Value(serviceIntervalKm),
       serviceIntervalMonths: Value(serviceIntervalMonths),
       vehicleType: Value(vehicleType),
+      odometerBox: odometerBox == null && nullToAbsent
+          ? const Value.absent()
+          : Value(odometerBox),
     );
   }
 
@@ -595,6 +631,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
         json['serviceIntervalMonths'],
       ),
       vehicleType: serializer.fromJson<String>(json['vehicleType']),
+      odometerBox: serializer.fromJson<String?>(json['odometerBox']),
     );
   }
   @override
@@ -618,6 +655,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       'serviceIntervalKm': serializer.toJson<int>(serviceIntervalKm),
       'serviceIntervalMonths': serializer.toJson<int>(serviceIntervalMonths),
       'vehicleType': serializer.toJson<String>(vehicleType),
+      'odometerBox': serializer.toJson<String?>(odometerBox),
     };
   }
 
@@ -639,6 +677,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
     int? serviceIntervalKm,
     int? serviceIntervalMonths,
     String? vehicleType,
+    Value<String?> odometerBox = const Value.absent(),
   }) => Vehicle(
     id: id ?? this.id,
     make: make ?? this.make,
@@ -661,6 +700,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
     serviceIntervalKm: serviceIntervalKm ?? this.serviceIntervalKm,
     serviceIntervalMonths: serviceIntervalMonths ?? this.serviceIntervalMonths,
     vehicleType: vehicleType ?? this.vehicleType,
+    odometerBox: odometerBox.present ? odometerBox.value : this.odometerBox,
   );
   Vehicle copyWithCompanion(VehiclesCompanion data) {
     return Vehicle(
@@ -695,6 +735,9 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
       vehicleType: data.vehicleType.present
           ? data.vehicleType.value
           : this.vehicleType,
+      odometerBox: data.odometerBox.present
+          ? data.odometerBox.value
+          : this.odometerBox,
     );
   }
 
@@ -717,7 +760,8 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
           ..write('customTintArgb: $customTintArgb, ')
           ..write('serviceIntervalKm: $serviceIntervalKm, ')
           ..write('serviceIntervalMonths: $serviceIntervalMonths, ')
-          ..write('vehicleType: $vehicleType')
+          ..write('vehicleType: $vehicleType, ')
+          ..write('odometerBox: $odometerBox')
           ..write(')'))
         .toString();
   }
@@ -741,6 +785,7 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
     serviceIntervalKm,
     serviceIntervalMonths,
     vehicleType,
+    odometerBox,
   );
   @override
   bool operator ==(Object other) =>
@@ -762,7 +807,8 @@ class Vehicle extends DataClass implements Insertable<Vehicle> {
           other.customTintArgb == this.customTintArgb &&
           other.serviceIntervalKm == this.serviceIntervalKm &&
           other.serviceIntervalMonths == this.serviceIntervalMonths &&
-          other.vehicleType == this.vehicleType);
+          other.vehicleType == this.vehicleType &&
+          other.odometerBox == this.odometerBox);
 }
 
 class VehiclesCompanion extends UpdateCompanion<Vehicle> {
@@ -783,6 +829,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
   final Value<int> serviceIntervalKm;
   final Value<int> serviceIntervalMonths;
   final Value<String> vehicleType;
+  final Value<String?> odometerBox;
   const VehiclesCompanion({
     this.id = const Value.absent(),
     this.make = const Value.absent(),
@@ -801,6 +848,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     this.serviceIntervalKm = const Value.absent(),
     this.serviceIntervalMonths = const Value.absent(),
     this.vehicleType = const Value.absent(),
+    this.odometerBox = const Value.absent(),
   });
   VehiclesCompanion.insert({
     this.id = const Value.absent(),
@@ -820,6 +868,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     this.serviceIntervalKm = const Value.absent(),
     this.serviceIntervalMonths = const Value.absent(),
     this.vehicleType = const Value.absent(),
+    this.odometerBox = const Value.absent(),
   }) : make = Value(make),
        model = Value(model),
        plate = Value(plate);
@@ -841,6 +890,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     Expression<int>? serviceIntervalKm,
     Expression<int>? serviceIntervalMonths,
     Expression<String>? vehicleType,
+    Expression<String>? odometerBox,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -861,6 +911,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
       if (serviceIntervalMonths != null)
         'service_interval_months': serviceIntervalMonths,
       if (vehicleType != null) 'vehicle_type': vehicleType,
+      if (odometerBox != null) 'odometer_box': odometerBox,
     });
   }
 
@@ -882,6 +933,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     Value<int>? serviceIntervalKm,
     Value<int>? serviceIntervalMonths,
     Value<String>? vehicleType,
+    Value<String?>? odometerBox,
   }) {
     return VehiclesCompanion(
       id: id ?? this.id,
@@ -902,6 +954,7 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
       serviceIntervalMonths:
           serviceIntervalMonths ?? this.serviceIntervalMonths,
       vehicleType: vehicleType ?? this.vehicleType,
+      odometerBox: odometerBox ?? this.odometerBox,
     );
   }
 
@@ -961,6 +1014,9 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
     if (vehicleType.present) {
       map['vehicle_type'] = Variable<String>(vehicleType.value);
     }
+    if (odometerBox.present) {
+      map['odometer_box'] = Variable<String>(odometerBox.value);
+    }
     return map;
   }
 
@@ -983,7 +1039,8 @@ class VehiclesCompanion extends UpdateCompanion<Vehicle> {
           ..write('customTintArgb: $customTintArgb, ')
           ..write('serviceIntervalKm: $serviceIntervalKm, ')
           ..write('serviceIntervalMonths: $serviceIntervalMonths, ')
-          ..write('vehicleType: $vehicleType')
+          ..write('vehicleType: $vehicleType, ')
+          ..write('odometerBox: $odometerBox')
           ..write(')'))
         .toString();
   }
@@ -5394,6 +5451,7 @@ typedef $$VehiclesTableCreateCompanionBuilder = VehiclesCompanion Function({
   Value<int> serviceIntervalKm,
   Value<int> serviceIntervalMonths,
   Value<String> vehicleType,
+  Value<String?> odometerBox,
 });
 typedef $$VehiclesTableUpdateCompanionBuilder = VehiclesCompanion Function({
   Value<int> id,
@@ -5413,6 +5471,7 @@ typedef $$VehiclesTableUpdateCompanionBuilder = VehiclesCompanion Function({
   Value<int> serviceIntervalKm,
   Value<int> serviceIntervalMonths,
   Value<String> vehicleType,
+  Value<String?> odometerBox,
 });
 
 final class $$VehiclesTableReferences
@@ -5639,6 +5698,11 @@ class $$VehiclesTableFilterComposer
 
   ColumnFilters<String> get vehicleType => $composableBuilder(
     column: $table.vehicleType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get odometerBox => $composableBuilder(
+    column: $table.odometerBox,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5911,6 +5975,11 @@ class $$VehiclesTableOrderingComposer
     column: $table.vehicleType,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get odometerBox => $composableBuilder(
+    column: $table.odometerBox,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$VehiclesTableAnnotationComposer
@@ -5984,6 +6053,11 @@ class $$VehiclesTableAnnotationComposer
 
   GeneratedColumn<String> get vehicleType => $composableBuilder(
     column: $table.vehicleType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get odometerBox => $composableBuilder(
+    column: $table.odometerBox,
     builder: (column) => column,
   );
 
@@ -6216,6 +6290,7 @@ class $$VehiclesTableTableManager
                 Value<int> serviceIntervalKm = const Value.absent(),
                 Value<int> serviceIntervalMonths = const Value.absent(),
                 Value<String> vehicleType = const Value.absent(),
+                Value<String?> odometerBox = const Value.absent(),
               }) => VehiclesCompanion(
                 id: id,
                 make: make,
@@ -6234,6 +6309,7 @@ class $$VehiclesTableTableManager
                 serviceIntervalKm: serviceIntervalKm,
                 serviceIntervalMonths: serviceIntervalMonths,
                 vehicleType: vehicleType,
+                odometerBox: odometerBox,
               ),
           createCompanionCallback:
               ({
@@ -6254,6 +6330,7 @@ class $$VehiclesTableTableManager
                 Value<int> serviceIntervalKm = const Value.absent(),
                 Value<int> serviceIntervalMonths = const Value.absent(),
                 Value<String> vehicleType = const Value.absent(),
+                Value<String?> odometerBox = const Value.absent(),
               }) => VehiclesCompanion.insert(
                 id: id,
                 make: make,
@@ -6272,6 +6349,7 @@ class $$VehiclesTableTableManager
                 serviceIntervalKm: serviceIntervalKm,
                 serviceIntervalMonths: serviceIntervalMonths,
                 vehicleType: vehicleType,
+                odometerBox: odometerBox,
               ),
           withReferenceMapper: (p0) => p0
               .map(

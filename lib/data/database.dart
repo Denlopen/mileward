@@ -1,6 +1,9 @@
+import 'dart:ui' show Rect;
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import 'odometer_box.dart';
 import 'own_intervals.dart';
 
 part 'database.g.dart';
@@ -66,6 +69,10 @@ class Vehicles extends Table {
 
   /// The name of a `VehicleKind` (schema v12). Chosen once, when it is added.
   TextColumn get vehicleType => text().withDefault(const Constant('car'))();
+
+  /// Where the odometer was in the last dashboard photo (schema v14), as
+  /// written by `writeOdometerBox`. Null until one has been scanned.
+  TextColumn get odometerBox => text().nullable()();
 }
 
 /// A fuel fill-up for one vehicle.
@@ -336,7 +343,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'mileward'));
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -382,6 +389,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 12) {
         // Everything logged so far was kept as a car.
         await m.addColumn(vehicles, vehicles.vehicleType);
+      }
+      if (from < 14) {
+        // Ahead of v13, which reads whole vehicles.
+        await m.addColumn(vehicles, vehicles.odometerBox);
       }
       if (from < 13) {
         if (from >= 4) {
@@ -434,6 +445,13 @@ class AppDatabase extends _$AppDatabase {
       ),
     );
   }
+
+  /// Remembers where the odometer is on [vehicleId]'s dashboard, in fractions
+  /// of the photo, for its next scan.
+  Future<void> saveOdometerBox(int vehicleId, Rect box) => updateVehicle(
+    vehicleId,
+    VehiclesCompanion(odometerBox: Value(writeOdometerBox(box))),
+  );
 
   /// Whether any amount of money has been logged, for any car.
   Future<bool> hasAmounts() => customSelect(

@@ -19,6 +19,7 @@ Future<void> seedEverything(AppDatabase db) async {
       customTintArgb: const Value(0xFFDCE9F5),
       serviceIntervalKm: const Value(5000),
       serviceIntervalMonths: const Value(3),
+      odometerBox: const Value('0.2500,0.5000,0.6000,0.5800'),
     ),
   );
   await db.insertVehicle(

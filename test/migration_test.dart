@@ -1,8 +1,11 @@
+import 'dart:ui' show Rect;
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mileward/data/database.dart';
+import 'package:mileward/data/odometer_box.dart';
 
 void main() {
   test('v1 database upgrades to v2 and keeps existing vehicles', () async {
@@ -187,6 +190,45 @@ void main() {
       ],
     );
     expect(visits, hasLength(10));
+    await db.close();
+  });
+
+  test('v13 upgrades to v14: vehicles stay and can keep a box', () async {
+    final db = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(v9Vehicles);
+          raw.execute(
+            "ALTER TABLE vehicles ADD COLUMN vehicle_type TEXT NOT NULL DEFAULT 'car';",
+          );
+          raw.execute(v4Visits);
+          raw.execute(
+            'ALTER TABLE service_visits ADD COLUMN next_due_km INTEGER;',
+          );
+          raw.execute(
+            'ALTER TABLE service_visits ADD COLUMN next_due_date INTEGER;',
+          );
+          raw.execute(
+            'INSERT INTO vehicles (id, make, model, plate, odometer_km) '
+            "VALUES (1, 'Acme', 'Hatch', 'A 1', 48210), "
+            "(2, 'Acme', 'Sedan', 'A 2', 900);",
+          );
+          raw.execute('PRAGMA user_version = 13;');
+        },
+      ),
+    );
+    final before = await db.select(db.vehicles).get();
+    expect(before.map((v) => (v.plate, v.odometerKm, v.odometerBox)), [
+      ('A 1', 48210, null),
+      ('A 2', 900, null),
+    ]);
+
+    const box = Rect.fromLTRB(0.25, 0.5, 0.6, 0.58);
+    await db.saveOdometerBox(1, box);
+    final after = await db.select(db.vehicles).get();
+    expect(readOdometerBox(after.first.odometerBox), box);
+    expect(after.first.odometerKm, 48210);
+    expect(after.last, before.last);
     await db.close();
   });
 }

@@ -77,6 +77,18 @@ void main() {
     expect(visit.nextDueDate, DateTime(2027, 1, 1));
   });
 
+  test('a backup from before v14 restores without an odometer box', () async {
+    final json = await exportJson(source) as Map<String, dynamic>;
+    json['schemaVersion'] = 13;
+    for (final row in (json['tables'] as Map)['vehicles'] as List) {
+      (row as Map).remove('odometerBox');
+    }
+    await restoreBackup(target, json);
+    final all = await target.select(target.vehicles).get();
+    expect(all, hasLength(2));
+    expect(all.map((v) => v.odometerBox), everyElement(isNull));
+  });
+
   test('a motorcycle and its tyres survive a backup', () async {
     final id = await source.insertVehicle(
       VehiclesCompanion.insert(
