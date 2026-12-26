@@ -2,7 +2,8 @@
 ///
 /// - Insurance: the latest active policy per vehicle, 30 days before
 ///   expiry and on the expiry day. Older policies are assumed renewed.
-/// - Road tax: the latest record per vehicle, same timing.
+/// - Road tax: the latest record per vehicle, same timing. Ending on the same
+///   day as the insurance, the two share their reminders.
 /// - Service: each one with a due date, 7 days before and on the day.
 ///   (Km-based due points can't be timed: the app doesn't know when the
 ///   odometer will get there.)
@@ -13,6 +14,7 @@ library;
 
 import '../../design/dates.dart';
 import '../../data/database.dart';
+import '../health/cover_logic.dart';
 import '../service/service_due.dart';
 import '../service/service_form_logic.dart';
 
@@ -75,15 +77,22 @@ List<PlannedReminder> planReminders({
     }
   }
 
-  void expiry(Vehicle v, String what, DateTime expires, String detail) {
+  void expiry(
+    Vehicle v,
+    String what,
+    DateTime expires,
+    String detail, {
+    bool two = false,
+  }) {
     final name = vehicleLabel(v);
+    final verb = two ? 'expire' : 'expires';
     add(
       expires,
       daysBefore: kExpiryLeadDays,
-      '$what expires in $kExpiryLeadDays days',
-      '$name: $detail expires on ${fmtDate.format(expires)}.',
+      '$what $verb in $kExpiryLeadDays days',
+      '$name: $detail $verb on ${fmtDate.format(expires)}.',
     );
-    add(expires, '$what expires today', '$name: renew $detail today.');
+    add(expires, '$what $verb today', '$name: renew $detail today.');
   }
 
   final insurance = _latestPerVehicle(
@@ -100,16 +109,24 @@ List<PlannedReminder> planReminders({
 
   for (final v in vehicles) {
     final i = insurance[v.id];
+    final r = roadTax[v.id];
+    final together =
+        i != null && r != null && daysUntil(i.expiryDate, r.expiryDate) == 0;
     if (i != null) {
+      final policy = i.provider == null
+          ? 'the insurance'
+          : 'the ${i.provider} policy';
       expiry(
         v,
-        'Insurance',
+        together ? 'Insurance and road tax' : 'Insurance',
         i.expiryDate,
-        i.provider == null ? 'the insurance' : 'the ${i.provider} policy',
+        together ? '$policy and the road tax' : policy,
+        two: together,
       );
     }
-    final r = roadTax[v.id];
-    if (r != null) expiry(v, 'Road tax', r.expiryDate, 'the road tax');
+    if (r != null && !together) {
+      expiry(v, 'Road tax', r.expiryDate, 'the road tax');
+    }
 
     final own = serviceVisits.where((s) => s.vehicleId == v.id);
     for (final visit in currentDues(own)) {

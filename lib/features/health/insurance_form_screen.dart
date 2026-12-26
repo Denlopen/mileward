@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../data/vehicle_kind.dart';
 import '../../design/currency.dart';
 import '../more/currency.dart';
 import '../service/service_form_logic.dart' show validateCost;
@@ -47,13 +48,15 @@ String insuranceStatusLabel(String s) {
   }
 }
 
-/// Add an insurance record ([insuranceId] null) or edit an existing one.
+/// Add an insurance record ([insuranceId] null) or edit an existing one. A new
+/// one can bring a road tax ending the same day; each is then its own record.
 class InsuranceFormScreen extends ConsumerStatefulWidget {
   const InsuranceFormScreen({
     super.key,
     this.insuranceId,
     required this.vehicleId,
     this.renew = false,
+    this.withRoadTax = false,
   });
   final int? insuranceId;
   final int vehicleId;
@@ -61,6 +64,10 @@ class InsuranceFormScreen extends ConsumerStatefulWidget {
   /// Start from the current policy: same type, insurer and vehicle
   /// details, the next year's dates.
   final bool renew;
+
+  /// Start with the road tax included. A renewal also does when the two end
+  /// on the same day now.
+  final bool withRoadTax;
 
   @override
   ConsumerState<InsuranceFormScreen> createState() =>
@@ -74,6 +81,12 @@ class _InsuranceFormScreenState extends ConsumerState<InsuranceFormScreen> {
   final _vehicleDetails = TextEditingController();
   final _notes = TextEditingController();
   final _premium = TextEditingController();
+  final _roadTaxAmount = TextEditingController();
+  final _roadTaxReceipt = TextEditingController();
+
+  /// Whether saving also logs a road tax ending on [_expiryDate].
+  late bool _withRoadTax = widget.withRoadTax;
+  String _roadTaxType = RoadTaxType.privateVehicle;
 
   String _insuranceType = InsuranceType.comprehensive;
   late DateTime _startDate;
@@ -86,7 +99,8 @@ class _InsuranceFormScreenState extends ConsumerState<InsuranceFormScreen> {
 
   String get _title => _editing
       ? 'Edit insurance'
-      : (widget.renew ? 'Renew insurance' : 'Add insurance');
+      : '${widget.renew ? 'Renew' : 'Add'} '
+            '${_withRoadTax ? 'both' : 'insurance'}';
 
   Currency get _money => ref.read(currencyProvider);
 
@@ -117,13 +131,29 @@ class _InsuranceFormScreenState extends ConsumerState<InsuranceFormScreen> {
         _expiryDate = i.expiryDate;
         _status = i.status;
       }
-    } else if (widget.renew) {
-      final all = await ref
-          .read(databaseProvider)
-          .watchInsurances(widget.vehicleId)
-          .first;
-      final c = currentInsurance(all);
+    } else {
+      // Only a renewal fills in the form, so only that waits for this.
+      if (!widget.renew) _loading = false;
+      final db = ref.read(databaseProvider);
+      final (vehicle, roadTaxes, insurances) = await (
+        db.vehicleById(widget.vehicleId),
+        db.watchRoadTaxes(widget.vehicleId).first,
+        db.watchInsurances(widget.vehicleId).first,
+      ).wait;
+      final roadTax = currentRoadTax(roadTaxes);
+      _roadTaxType =
+          roadTax?.roadTaxType ?? VehicleKind.of(vehicle?.vehicleType).roadTax;
+      final c = widget.renew ? currentInsurance(insurances) : null;
+      if (c == null && widget.renew && roadTax != null) {
+        final term = renewalTerm(roadTax.expiryDate, DateTime.now());
+        _startDate = term.start;
+        _expiryDate = term.expiry;
+      }
       if (c != null) {
+        if (roadTax != null &&
+            daysUntil(roadTax.expiryDate, c.expiryDate) == 0) {
+          _withRoadTax = true;
+        }
         _insuranceType = c.insuranceType;
         _provider.text = c.provider ?? '';
         _vehicleDetails.text = c.vehicleDetails ?? '';
@@ -143,6 +173,8 @@ class _InsuranceFormScreenState extends ConsumerState<InsuranceFormScreen> {
       _vehicleDetails,
       _notes,
       _premium,
+      _roadTaxAmount,
+      _roadTaxReceipt,
     ]) {
       c.dispose();
     }
@@ -167,19 +199,30 @@ class _InsuranceFormScreenState extends ConsumerState<InsuranceFormScreen> {
     final db = ref.read(databaseProvider);
     setState(() => _saving = true);
 
-    if (!_editing && _status != InsuranceStatus.cancelled) {
-      final rows = await db.watchInsurances(widget.vehicleId).first;
-      final twin = sameTerm(_expiryDate, [
-        for (final r in rows)
-          if (r.status != InsuranceStatus.cancelled) r.expiryDate,
-      ]);
-      if (twin != null) {
+    if (!_editing) {
+      final twins = <String>[];
+      if (_status != InsuranceStatus.cancelled) {
+        final rows = await db.watchInsurances(widget.vehicleId).first;
+        final twin = sameTerm(_expiryDate, [
+          for (final r in rows)
+            if (r.status != InsuranceStatus.cancelled) r.expiryDate,
+        ]);
+        if (twin != null) twins.add('insurance ending ${fmtDate.format(twin)}');
+      }
+      if (_withRoadTax) {
+        final rows = await db.watchRoadTaxes(widget.vehicleId).first;
+        final twin = sameTerm(_expiryDate, [
+          for (final r in rows) r.expiryDate,
+        ]);
+        if (twin != null) twins.add('road tax ending ${fmtDate.format(twin)}');
+      }
+      if (twins.isNotEmpty) {
         if (!mounted) return;
         final anyway = await confirmSave(
           context,
           title: 'Already logged?',
           message:
-              'This vehicle has insurance ending ${fmtDate.format(twin)}. Saving '
+              'This vehicle has ${twins.join(' and ')}. Saving '
               'another counts both in your spending.',
         );
         if (!anyway) {
@@ -205,20 +248,34 @@ class _InsuranceFormScreenState extends ConsumerState<InsuranceFormScreen> {
         ),
       );
     } else {
-      await db.insertInsurance(
-        InsuranceCompanion.insert(
-          vehicleId: widget.vehicleId,
-          insuranceType: _insuranceType,
-          provider: Value(_opt(_provider)),
-          policyNumber: Value(_opt(_policyNumber)),
-          vehicleDetails: Value(_opt(_vehicleDetails)),
-          startDate: _startDate,
-          expiryDate: _expiryDate,
-          status: Value(_status),
-          notes: Value(_opt(_notes)),
-          premium: Value(_money.parse(_premium.text)),
-        ),
-      );
+      // Both or neither.
+      await db.transaction(() async {
+        await db.insertInsurance(
+          InsuranceCompanion.insert(
+            vehicleId: widget.vehicleId,
+            insuranceType: _insuranceType,
+            provider: Value(_opt(_provider)),
+            policyNumber: Value(_opt(_policyNumber)),
+            vehicleDetails: Value(_opt(_vehicleDetails)),
+            startDate: _startDate,
+            expiryDate: _expiryDate,
+            status: Value(_status),
+            notes: Value(_opt(_notes)),
+            premium: Value(_money.parse(_premium.text)),
+          ),
+        );
+        if (_withRoadTax) {
+          await db.insertRoadTax(
+            RoadTaxCompanion.insert(
+              vehicleId: widget.vehicleId,
+              roadTaxType: _roadTaxType,
+              expiryDate: _expiryDate,
+              receiptNumber: Value(_opt(_roadTaxReceipt)),
+              amount: Value(_money.parse(_roadTaxAmount.text)),
+            ),
+          );
+        }
+      });
     }
     if (mounted) context.pop();
   }
@@ -323,6 +380,55 @@ class _InsuranceFormScreenState extends ConsumerState<InsuranceFormScreen> {
               ),
             ],
           ),
+          if (!_editing)
+            FormGroup(
+              header: 'Road tax',
+              children: [
+                // Ink needs a surface of its own on the glass.
+                Material(
+                  type: MaterialType.transparency,
+                  child: SwitchListTile(
+                    key: const Key('insurance-with-road-tax'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Road tax too'),
+                    subtitle: Text(
+                      _withRoadTax
+                          ? 'Also ends ${fmtDate.format(_expiryDate)}'
+                          : 'For when both end on the same day',
+                    ),
+                    value: _withRoadTax,
+                    onChanged: _saving
+                        ? null
+                        : (on) => setState(() => _withRoadTax = on),
+                  ),
+                ),
+                if (_withRoadTax) ...[
+                  TextFormField(
+                    key: const Key('insurance-road-tax-amount'),
+                    controller: _roadTaxAmount,
+                    decoration: fieldDeco(
+                      'Road tax paid (optional)',
+                      suffix: _money.symbol,
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    validator: (raw) => validateCost(raw, _money),
+                    textInputAction: TextInputAction.next,
+                  ),
+                  TextFormField(
+                    key: const Key('insurance-road-tax-receipt'),
+                    controller: _roadTaxReceipt,
+                    decoration: fieldDeco(
+                      'Receipt number (optional)',
+                      hint: 'RT-2026-001234',
+                    ),
+                    textCapitalization: TextCapitalization.characters,
+                    textInputAction: TextInputAction.next,
+                  ),
+                ],
+              ],
+            ),
           FormGroup(
             header: 'Status',
             children: [

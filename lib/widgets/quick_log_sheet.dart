@@ -68,6 +68,7 @@ void showQuickLog(BuildContext context, WidgetRef ref, LaunchOrigin button) {
             GroupedTile(
               icon: Icons.shield_outlined,
               title: 'Insurance',
+              subtitle: 'With road tax, if both end together',
               onTap: () => open('/insurance/new'),
             ),
             GroupedTile(

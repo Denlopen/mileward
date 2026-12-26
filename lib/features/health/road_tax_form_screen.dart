@@ -195,6 +195,27 @@ class _RoadTaxFormScreenState extends ConsumerState<RoadTaxFormScreen> {
       body: FormBody(
         formKey: _formKey,
         children: [
+          if (!_editing)
+            FormGroup(
+              children: [
+                Material(
+                  type: MaterialType.transparency,
+                  child: ListTile(
+                    key: const Key('road-tax-with-insurance'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Insurance too?'),
+                    subtitle: const Text('Log both in one form'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: _saving
+                        ? null
+                        : () => context.pushReplacement(
+                            '/insurance/new?vehicle=${widget.vehicleId}&both=1'
+                            '${widget.renew ? '&renew=1' : ''}',
+                          ),
+                  ),
+                ),
+              ],
+            ),
           FormGroup(
             header: 'Road tax type',
             children: [

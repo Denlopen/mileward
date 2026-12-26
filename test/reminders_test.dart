@@ -78,6 +78,34 @@ void main() {
     },
   );
 
+  test('insurance and road tax ending the same day share reminders', () async {
+    Future<void> roadTax(DateTime expiry) => db.insertRoadTax(
+      RoadTaxCompanion.insert(
+        vehicleId: hatch,
+        roadTaxType: RoadTaxType.privateVehicle,
+        expiryDate: expiry,
+      ),
+    );
+    await insurance(DateTime(2027, 1, 14), provider: 'Insurer A');
+    await roadTax(DateTime(2027, 1, 14));
+    final r = await plan();
+    expect(r.map((e) => (e.title, e.body)), [
+      (
+        'Insurance and road tax expire in 30 days',
+        'Acme Hatch (ABC 1234): the Insurer A policy and the road tax expire '
+            'on 14 Jan 2027.',
+      ),
+      (
+        'Insurance and road tax expire today',
+        'Acme Hatch (ABC 1234): renew the Insurer A policy and the road tax '
+            'today.',
+      ),
+    ]);
+    // A day apart, each has its own.
+    await roadTax(DateTime(2027, 1, 15));
+    expect(await plan(), hasLength(4));
+  });
+
   test('past moments are skipped, including earlier today', () async {
     await db.insertRoadTax(
       RoadTaxCompanion.insert(

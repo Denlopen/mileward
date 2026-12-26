@@ -22,6 +22,8 @@ No account, no cloud, no tracking.
 - **Service history:** visits, costs, discounts and when each service is next due, as you set it
 - **Health:** tyres by wheel position, battery, warranties, insurance and road tax
 - **Reminders:** notifications before a service or renewal is due
+- **Renew together:** log insurance and road tax in one form when they end on
+  the same day
 - **Insights:** spending by category, cost of ownership and a care score
 - **Receipt scanning:** fills in a fuel fill-up from a photo of the receipt
 - **Odometer scanning:** reads the mileage from a photo of the dashboard, for

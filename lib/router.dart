@@ -244,6 +244,7 @@ GoRouter buildRouter() => GoRouter(
           insuranceId: null,
           vehicleId: _vehicle(state),
           renew: state.uri.queryParameters['renew'] == '1',
+          withRoadTax: state.uri.queryParameters['both'] == '1',
         ),
       ),
     ),
