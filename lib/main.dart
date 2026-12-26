@@ -29,8 +29,16 @@ void main() {
     yield LicenseEntryWithLineBreaks(const [
       'Inter',
     ], await rootBundle.loadString('assets/fonts/Inter-OFL.txt'));
-    // Receipt scanning: native libraries, so Flutter doesn't list them itself.
-    for (final name in ['Tesseract', 'Leptonica', 'libjpeg', 'libpng']) {
+    // Photo scanning: native libraries, so Flutter doesn't list them itself.
+    for (final name in [
+      'Tesseract',
+      'Leptonica',
+      'libjpeg',
+      'libpng',
+      'PaddleOCR',
+      'ONNX Runtime',
+      'ONNX Runtime components',
+    ]) {
       yield LicenseEntryWithLineBreaks([
         name,
       ], await rootBundle.loadString('assets/licences/$name.txt'));

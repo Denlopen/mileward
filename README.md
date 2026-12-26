@@ -43,6 +43,8 @@ The app is in English only for now.
   the uploading.
 - Receipts are read on the phone by [Tesseract](https://github.com/tesseract-ocr/tesseract),
   which is open source and works offline.
+- Dashboard photos are read on the phone by [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s
+  models, also open source and offline. No screen uses this yet.
 
 ## Status
 

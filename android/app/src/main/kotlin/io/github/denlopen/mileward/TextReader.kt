@@ -2,9 +2,6 @@ package io.github.denlopen.mileward
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.media.ExifInterface
 import com.googlecode.leptonica.android.AdaptiveMap
 import com.googlecode.leptonica.android.Convert
 import com.googlecode.leptonica.android.Pix
@@ -15,7 +12,6 @@ import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
 import java.io.IOException
 import kotlin.math.abs
-import kotlin.math.max
 
 /** Reads the text in a photo with Tesseract, on the phone. Slow: not for the main thread. */
 class TextReader(private val context: Context) {
@@ -25,7 +21,7 @@ class TextReader(private val context: Context) {
      * whole photo. Each way loses different receipts, so the app tries both.
      */
     fun read(path: String, evenShadows: Boolean): List<Map<String, Any>> {
-        val page = straighten(load(path))
+        val page = straighten(uprightPhoto(path, LONG_SIDE))
         val tesseract = TessBaseAPI()
         try {
             if (!tesseract.init(modelFolder().path, "eng", TessBaseAPI.OEM_LSTM_ONLY)) {
@@ -69,28 +65,6 @@ class TextReader(private val context: Context) {
             each.delete()
         }
         return found
-    }
-
-    /** The photo the right way up, its long side at most [LONG_SIDE]. */
-    private fun load(path: String): Bitmap {
-        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, size)
-        val long = max(size.outWidth, size.outHeight)
-        val options = BitmapFactory.Options()
-        while (long / (options.inSampleSize.coerceAtLeast(1) * 2) >= LONG_SIDE) {
-            options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
-        }
-        val photo = BitmapFactory.decodeFile(path, options) ?: throw IOException("Not a photo")
-
-        val turn = Matrix()
-        val scale = LONG_SIDE.toFloat() / max(photo.width, photo.height)
-        if (scale < 1) turn.postScale(scale, scale)
-        when (ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0)) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> turn.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> turn.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> turn.postRotate(270f)
-        }
-        return Bitmap.createBitmap(photo, 0, 0, photo.width, photo.height, turn, true)
     }
 
     /** Evens out the light, then levels the lines. Tesseract needs both. */

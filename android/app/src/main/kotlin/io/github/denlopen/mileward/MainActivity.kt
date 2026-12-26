@@ -23,7 +23,18 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mileward/text")
             .setMethodCallHandler { call, result ->
                 if (call.method == "read") {
-                    read(call.argument<String>("path")!!, call.argument<Boolean>("evenShadows")!!, result)
+                    val path = call.argument<String>("path")!!
+                    val evenShadows = call.argument<Boolean>("evenShadows")!!
+                    answer(result) { TextReader(applicationContext).read(path, evenShadows) }
+                } else {
+                    result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mileward/dashboard")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "read") {
+                    val path = call.argument<String>("path")!!
+                    answer(result) { DashboardReader(applicationContext).read(path) }
                 } else {
                     result.notImplemented()
                 }
@@ -57,8 +68,9 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
-    private fun read(path: String, evenShadows: Boolean, result: MethodChannel.Result) = reading.execute {
-        val text = runCatching { TextReader(applicationContext).read(path, evenShadows) }
+    /** Reads off the main thread, one photo at a time. */
+    private fun answer(result: MethodChannel.Result, read: () -> List<Map<String, Any>>) = reading.execute {
+        val text = runCatching(read)
         runOnUiThread {
             text.fold(
                 { result.success(it) },

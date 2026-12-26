@@ -77,5 +77,8 @@ flutter {
 dependencies {
     // Receipt scanning, on the phone and open source.
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    // Runs PaddleOCR's models to read odometers. Don't go past 1.28: from 1.29 the Android
+    // package reports usage to Microsoft and asks for internet access.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
