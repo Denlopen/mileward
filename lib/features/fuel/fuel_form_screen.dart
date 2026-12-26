@@ -39,6 +39,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
   /// The day of the record; new ones start on today, when most are logged.
   DateTime _date = DateUtils.dateOnly(DateTime.now());
   final _odometer = TextEditingController();
+  final _odometerFocus = FocusNode();
 
   /// In litres or gallons, with the price per one of them.
   final _volume = TextEditingController();
@@ -187,6 +188,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     _total.dispose();
     _station.dispose();
     _notes.dispose();
+    _odometerFocus.dispose();
     super.dispose();
   }
 
@@ -302,47 +304,60 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                 lastDate: DateTime.now(),
                 onChanged: (d) => setState(() => _date = d),
               ),
-              Row(
-                // Stays level with the number when an error adds a line.
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _odometer,
-                      decoration: fieldDeco(
-                        'Odometer',
-                        suffix: _units.distanceUnit,
-                        helper: 'Reading at this fill-up',
-                      ),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      textInputAction: TextInputAction.next,
-                      validator: (raw) => validateOdometer(raw, _units),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: IconButton.filledTonal(
-                      key: const Key('fuel-scan-odometer'),
-                      tooltip: 'Scan the odometer',
-                      style: IconButton.styleFrom(
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .primaryContainer,
-                        foregroundColor: Theme.of(context)
-                            .colorScheme
-                            .onPrimaryContainer,
-                        fixedSize: const Size.square(44),
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(12)),
+              TextFormField(
+                controller: _odometer,
+                focusNode: _odometerFocus,
+                decoration:
+                    fieldDeco(
+                      'Odometer',
+                      suffix: _units.distanceUnit,
+                      helper: 'Reading at this fill-up',
+                    ).copyWith(
+                      // Icons are centred on the whole field. Once the label
+                      // moves up, half its height down is level with the unit.
+                      suffixIcon: ListenableBuilder(
+                        listenable: Listenable.merge([
+                          _odometer,
+                          _odometerFocus,
+                        ]),
+                        builder: (context, child) => TweenAnimationBuilder(
+                          // As long as the label takes.
+                          duration: const Duration(milliseconds: 167),
+                          curve: Curves.fastOutSlowIn,
+                          tween: Tween<double>(
+                            end:
+                                _odometer.text.isEmpty &&
+                                    !_odometerFocus.hasFocus
+                                ? 0
+                                : MediaQuery.textScalerOf(context).scale(15) /
+                                      2,
+                          ),
+                          builder: (_, down, child) => Transform.translate(
+                            offset: Offset(0, down),
+                            child: child,
+                          ),
+                          child: child,
+                        ),
+                        child: IconButton(
+                          key: const Key('fuel-scan-odometer'),
+                          tooltip: 'Scan the odometer',
+                          // Ends where the other rows do.
+                          padding: EdgeInsets.zero,
+                          alignment: Alignment.centerRight,
+                          onPressed: _scanning || _saving
+                              ? null
+                              : _scanOdometer,
+                          icon: const Icon(
+                            Icons.photo_camera_outlined,
+                            size: 22,
+                          ),
                         ),
                       ),
-                      onPressed: _scanning || _saving ? null : _scanOdometer,
-                      icon: const Icon(Icons.photo_camera_outlined, size: 22),
                     ),
-                  ),
-                ],
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                textInputAction: TextInputAction.next,
+                validator: (raw) => validateOdometer(raw, _units),
               ),
             ],
           ),

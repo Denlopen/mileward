@@ -92,6 +92,48 @@ Finder onForm(String text) =>
     find.descendant(of: find.byType(FuelFormScreen), matching: find.text(text));
 
 void main() {
+  for (final scale in [1.0, 1.5]) {
+    testWidgets('the odometer camera is level with the unit, text x$scale', (
+      tester,
+    ) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      await addHatch(tester, db);
+      await pumpWithScanner(tester, db, FakeScanner(null));
+      await openNewFillUp(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final field = find.widgetWithText(TextFormField, 'Odometer');
+      final camera = find.descendant(
+        of: field,
+        matching: find.byIcon(Icons.photo_camera_outlined),
+      );
+      await settle(tester);
+      // Empty: level with the label, which is in the number's place.
+      expect(
+        tester.getCenter(camera).dy,
+        closeTo(
+          tester
+              .getCenter(
+                find.descendant(of: field, matching: find.text('Odometer')),
+              )
+              .dy,
+          1.5,
+        ),
+      );
+      await tester.enterText(field, '48650');
+      await settle(tester);
+
+      final icon = tester.getRect(camera);
+      final unit = tester.getRect(
+        find.descendant(of: field, matching: find.text('km')),
+      );
+      expect(icon.center.dy, closeTo(unit.center.dy, 1.5));
+      expect(icon.right, closeTo(tester.getRect(field).right, 0.5));
+      expect(icon.left - unit.right, greaterThan(8));
+      await unmount(tester, db);
+    });
+  }
+
   testWidgets('a new fill-up and a new service visit start on today', (
     tester,
   ) async {
