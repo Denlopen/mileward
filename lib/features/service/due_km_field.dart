@@ -88,15 +88,20 @@ class DueKmField extends StatelessWidget {
     },
   );
 
-  /// How far off [due] is, or null when there is nothing to count from. Names
-  /// the vehicle's reading when it isn't the one typed for the service.
+  /// How far off [due] is, or null when there is nothing to count from. Once
+  /// the vehicle has moved on from the service, gives the full distance too.
   String? _outcome(int? due, int? at, int car) {
     if (due == null || car == 0 || (at != null && due <= at)) return null;
     final left = due - car;
-    final from = at == car ? '' : ', now at ${units.distance(car)}';
-    if (left == 0) return 'Due now$from';
-    return left > 0
-        ? '${units.distance(left)} left$from'
-        : '${units.distance(-left)} overdue$from';
+    final off = left == 0
+        ? 'due now'
+        : left > 0
+        ? '${units.distance(left)} left'
+        : '${units.distance(-left)} overdue';
+    if (at == null) {
+      return left == 0 ? 'Due now' : '$off, now at ${units.distance(car)}';
+    }
+    if (at == car) return off;
+    return '${units.distance(due - at)} after this visit, $off';
   }
 }

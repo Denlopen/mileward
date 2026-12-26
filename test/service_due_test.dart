@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mileward/data/database.dart';
 import 'package:mileward/features/service/service_due.dart';
 import 'package:mileward/features/service/service_form_logic.dart';
+import 'package:mileward/design/units.dart';
+import 'package:mileward/features/service/due_km_field.dart';
 import 'package:mileward/features/service/service_form_screen.dart';
 import 'package:mileward/widgets/bento.dart';
 import 'package:mileward/widgets/form_group.dart';
@@ -281,7 +283,10 @@ void main() {
           )
           .onChanged(addMonths(DateUtils.dateOnly(DateTime.now()), -2));
       await tester.pump();
-      expect(find.text('500 km left, now at 2,500 km'), findsOneWidget);
+      expect(
+        find.text('2,000 km after this visit, 500 km left'),
+        findsOneWidget,
+      );
       await tapVisible(tester, add);
       await settle(tester);
       expect(find.byType(ServiceFormScreen), findsNothing);
@@ -289,6 +294,40 @@ void main() {
       expect(await carKm(tester, db, id), 2500);
       await unmount(tester, db);
     });
+  });
+
+  testWidgets('the due field gives the full distance and what is left', (
+    tester,
+  ) async {
+    final due = TextEditingController(text: '163869');
+    addTearDown(due.dispose);
+    Future<void> show({int? at, required int now}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DueKmField(
+            key: UniqueKey(),
+            controller: due,
+            label: 'Due',
+            units: Units.metric,
+            readings: due,
+            at: () => at,
+            now: () => now,
+            validator: (_) => null,
+          ),
+        ),
+      ),
+    );
+    for (final (at, now, says) in [
+      (161869, 162977, '2,000 km after this visit, 892 km left'),
+      (161869, 163869, '2,000 km after this visit, due now'),
+      (161869, 164000, '2,000 km after this visit, 131 km overdue'),
+      (161869, 161869, '2,000 km left'),
+      (null, 162977, '892 km left, now at 162,977 km'),
+      (null, 163869, 'Due now'),
+    ]) {
+      await show(at: at, now: now);
+      expect(find.text(says), findsOneWidget, reason: says);
+    }
   });
 
   test('editing the rest of a visit leaves the car where it was', () async {

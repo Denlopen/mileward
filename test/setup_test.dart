@@ -114,7 +114,10 @@ void main() {
     await press(tester, 'Continue');
     expect(find.textContaining('not the gap'), findsOneWidget);
     await press(tester, '7,000 km after the service: 52,000 km');
-    expect(find.text('3,790 km left, now at 48,210 km'), findsOneWidget);
+    expect(
+      find.text('7,000 km after this visit, 3,790 km left'),
+      findsOneWidget,
+    );
     await setDate(tester, 'Due date', addMonths(today, 7));
     await press(tester, 'Continue');
 
