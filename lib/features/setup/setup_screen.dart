@@ -18,6 +18,7 @@ import '../more/currency.dart';
 import '../more/units.dart';
 import '../../design/units.dart';
 import '../reminders/reminder_scheduler.dart';
+import '../service/due_km_field.dart';
 import '../service/service_form_logic.dart';
 import '../vehicles/kind_picker.dart';
 import '../vehicles/vehicle_form_logic.dart';
@@ -415,14 +416,13 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             onChanged: (d) => setState(() => _nextService = d),
             onCleared: () => setState(() => _nextService = null),
           ),
-          TextFormField(
+          DueKmField(
             controller: _nextKm,
-            decoration: fieldDeco(
-              'Odometer when due',
-              suffix: _units.distanceUnit,
-            ),
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            label: 'Odometer when due',
+            units: _units,
+            readings: Listenable.merge([_odometer, _serviceKm]),
+            at: () => _units.readKm(_serviceKm.text),
+            now: () => _units.readKm(_odometer.text),
             textInputAction: TextInputAction.done,
             validator: _checkNext,
           ),

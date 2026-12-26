@@ -7,6 +7,7 @@ import 'package:mileward/data/database.dart';
 import 'package:mileward/features/service/service_due.dart';
 import 'package:mileward/features/service/service_form_logic.dart';
 import 'package:mileward/features/service/service_form_screen.dart';
+import 'package:mileward/widgets/bento.dart';
 
 import 'helpers.dart';
 
@@ -166,6 +167,59 @@ void main() {
     expect(saved.nextDueDate, addMonths(today, 4));
     expect(find.text('Oil change overdue'), findsNothing);
     expect(find.text('Oil change due in'), findsOneWidget);
+    await unmount(tester, db);
+  });
+
+  testWidgets('a distance typed as the due reading is caught, not counted', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    final id = await addHatch(tester, db);
+    Future<void> car(int km) => tester.runAsync(
+      () => db.updateVehicle(id, VehiclesCompanion(odometerKm: Value(km))),
+    );
+    await car(10000);
+    await pumpApp(tester, db);
+    await tester.tap(find.widgetWithText(BentoListRow, 'Service'));
+    await settle(tester);
+    await settle(tester);
+    final due = _field('Odometer when due (optional)');
+    final at = _field('Odometer (optional)');
+
+    // A reading ahead of the car: 10,000 km now, due at 13,000 km.
+    await tester.enterText(due, '13000');
+    await tester.pump();
+    expect(find.text('3,000 km left'), findsOneWidget);
+    expect(find.byType(ActionChip), findsNothing);
+
+    // The distance instead, with no reading at the service.
+    await tester.enterText(due, '3000');
+    await tester.pump();
+    expect(find.text('7,000 km overdue'), findsOneWidget);
+    expect(find.text('3,000 km from now: 13,000 km'), findsOneWidget);
+
+    // With one, it counts from the service.
+    await tester.enterText(at, '9000');
+    await tester.pump();
+    final fix = find.text('3,000 km after the service: 12,000 km');
+    await tapVisible(tester, fix);
+    await tester.pump();
+    expect(fix, findsNothing);
+    expect(find.text('2,000 km left'), findsOneWidget);
+    await tapVisible(
+      tester,
+      find.widgetWithText(FilledButton, 'Add service visit'),
+    );
+    await settle(tester);
+
+    final saved = (await tester.runAsync(
+      () => db.watchServiceVisits(id).first,
+    ))!.single;
+    expect((saved.odometerKm, saved.nextDueKm), (9000, 12000));
+    expect(find.text('2,000 km'), findsOneWidget);
     await unmount(tester, db);
   });
 }

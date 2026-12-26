@@ -8,6 +8,7 @@ import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../data/vehicle_kind.dart';
 import '../fuel/odometer_check.dart';
+import 'due_km_field.dart';
 import 'service_due.dart';
 import 'service_form_logic.dart';
 import '../../widgets/bento.dart';
@@ -362,14 +363,13 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
         '${lead}Copy it from the workshop sticker. Home counts down '
         'to whichever comes first.',
     children: [
-      TextFormField(
+      DueKmField(
         controller: _nextKm,
-        decoration: fieldDeco(
-          'Odometer when due (optional)',
-          suffix: _units.distanceUnit,
-        ),
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        label: 'Odometer when due (optional)',
+        units: _units,
+        readings: _odometer,
+        at: () => _units.readKm(_odometer.text),
+        now: () => _carKm,
         textInputAction: TextInputAction.next,
         validator: _checkNext,
       ),

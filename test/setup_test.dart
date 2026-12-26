@@ -113,7 +113,8 @@ void main() {
     await tester.enterText(_field('Odometer when due'), '7000');
     await press(tester, 'Continue');
     expect(find.textContaining('not the gap'), findsOneWidget);
-    await tester.enterText(_field('Odometer when due'), '52000');
+    await press(tester, '7,000 km after the service: 52,000 km');
+    expect(find.text('3,790 km left'), findsOneWidget);
     await setDate(tester, 'Due date', addMonths(today, 7));
     await press(tester, 'Continue');
 
