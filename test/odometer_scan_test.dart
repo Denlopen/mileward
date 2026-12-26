@@ -40,10 +40,10 @@ String _shown(WidgetTester tester) => tester
     .controller!
     .text;
 
-String _onForm(WidgetTester tester) => tester
+String _onForm(WidgetTester tester, [String label = 'Odometer']) => tester
     .widget<EditableText>(
       find.descendant(
-        of: find.widgetWithText(TextFormField, 'Odometer'),
+        of: find.widgetWithText(TextFormField, label),
         matching: find.byType(EditableText),
       ),
     )
@@ -64,15 +64,22 @@ Future<void> _drag(WidgetTester tester, Offset from, Offset to) async {
   await tester.pump();
 }
 
+Future<void> _add(WidgetTester tester, String what) async {
+  await tester.tap(find.byIcon(Icons.local_gas_station_outlined));
+  await settle(tester);
+  await openHealthAdd(tester, what);
+}
+
 void main() {
-  /// Opens the scan of a dashboard showing [text] from a new fill-up, for a
-  /// car at 48,210 km. [text] null is a photo that can't be read.
+  /// Opens the scan of a dashboard showing [text], for a car at 48,210 km,
+  /// from the form [open] opens or a new fill-up. [text] null is a photo that can't be read.
   void scanTest(
     String name,
     List<Map<String, Object>>? text,
     Future<void> Function(WidgetTester, AppDatabase, int car, File photo)
     body, {
     Rect? box,
+    Future<void> Function(WidgetTester)? open,
   }) => testWidgets(name, (tester) async {
     const channel = MethodChannel('mileward/dashboard');
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -109,9 +116,8 @@ void main() {
       ),
     );
     await settle(tester);
-    await tester.tap(find.byIcon(Icons.local_gas_station_outlined));
-    await settle(tester);
-    await openHealthAdd(tester, 'Fill-up');
+    await (open ?? (t) => _add(t, 'Fill-up'))(tester);
+    await settle(tester); // some forms load the car's records first
     // Where the photo's copy is looked for when it is deleted.
     const paths = MethodChannel('plugins.flutter.io/path_provider');
     messenger.setMockMethodCallHandler(paths, (_) async => '/nowhere');
@@ -121,8 +127,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('fuel-scan-odometer')));
-    await settle(tester);
+    await tapVisible(tester, find.byKey(const Key('scan-odometer')));
     expect(find.textContaining('show ODO and not TRIP'), findsOneWidget);
     await tester.tap(find.text('Choose from photos'));
     await settle(tester);
@@ -297,4 +302,83 @@ void main() {
     expect(_onForm(tester), '48700');
     expect(await kept(tester, db), isNull);
   });
+
+  for (final (what, label) in [
+    ('Service or repair', 'Odometer (optional)'),
+    ('Tyre', 'Odometer at fitting (optional)'),
+  ]) {
+    scanTest(
+      '$what: the number goes in the form, the box is shared',
+      dash,
+      (tester, db, car, photo) async {
+        expect(_shown(tester), '48650');
+        // Another box, for the next scan from any form. Drawn from well clear
+        // of the old one's corners, which would resize it.
+        await _drag(tester, _spot(tester, 0.1, 0.5), _spot(tester, 0.8, 0.95));
+        expect(_shown(tester), '48650');
+        await tester.tap(_use);
+        await settle(tester);
+        expect(_onForm(tester, label), '48650');
+        expect((await kept(tester, db))!.left, closeTo(0.1, 0.01));
+      },
+      box: around,
+      open: (t) => _add(t, what),
+    );
+  }
+
+  scanTest(
+    'editing a vehicle: a number below its own is pointed out',
+    [at(0.5, 0.8, '47000')],
+    (tester, db, car, photo) async {
+      expect(find.textContaining('lower than the 48,210 km'), findsOneWidget);
+      await tester.tap(_use);
+      await settle(tester);
+      expect(_onForm(tester), '47000');
+      // Not saved until the form is.
+      expect((await allVehicles(tester, db)).single.odometerKm, 48210);
+    },
+    box: around,
+    open: (t) => openCarEdit(t, 'Hatch'),
+  );
+
+  scanTest(
+    'a new vehicle is saved with its number and box',
+    dash,
+    (tester, db, car, photo) async {
+      // Another vehicle's box and readings are not used.
+      expect(_shown(tester), isEmpty);
+      await tester.tapAt(_spot(tester, 0.5, 0.8));
+      await tester.pump();
+      expect(_shown(tester), '48650');
+      await tester.tap(_use);
+      await settle(tester);
+      expect(_onForm(tester), '48650');
+
+      Finder field(String label) => find.widgetWithText(TextFormField, label);
+      await tester.enterText(field('Make'), 'Acme');
+      await tester.enterText(field('Model'), 'Sedan');
+      await tester.enterText(field('Plate number'), 'XYZ 99');
+      await tapVisible(
+        tester,
+        find.widgetWithText(FilledButton, 'Add vehicle'),
+      );
+      final cars = await allVehicles(tester, db);
+      expect(cars, hasLength(2));
+      final added = cars.firstWhere((v) => v.model == 'Sedan');
+      expect(added.odometerKm, 48650);
+      expect(
+        readOdometerBox(added.odometerBox)!.contains(const Offset(0.5, 0.8)),
+        isTrue,
+      );
+      final other = cars.firstWhere((v) => v.model == 'Hatch');
+      expect(readOdometerBox(other.odometerBox)!.top, closeTo(0.1, 0.001));
+    },
+    box: const Rect.fromLTRB(0.1, 0.1, 0.2, 0.2),
+    open: (tester) async {
+      await tester.tap(find.byTooltip('More'));
+      await settle(tester);
+      await tester.tap(find.text('Add vehicle'));
+      await settle(tester);
+    },
+  );
 }

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +9,7 @@ import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../data/vehicle_kind.dart';
 import '../fuel/odometer_check.dart';
+import '../fuel/odometer_field.dart';
 import 'due_km_field.dart';
 import 'service_due.dart';
 import 'service_form_logic.dart';
@@ -274,15 +274,15 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
                 lastDate: DateTime.now(),
                 onChanged: (d) => setState(() => _date = d),
               ),
-              TextFormField(
+              OdometerField(
                 controller: _odometer,
-                decoration: fieldDeco(
-                  'Odometer (optional)',
-                  suffix: _units.distanceUnit,
-                  helper: 'Reading at this visit',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                vehicleId: widget.vehicleId,
+                date: _date,
+                was: _original?.odometerKm,
+                visitId: widget.logId,
+                label: 'Odometer (optional)',
+                helper: 'Reading at this visit',
+                enabled: !_saving,
                 textInputAction: TextInputAction.next,
                 validator: _units.checkOdometer,
               ),

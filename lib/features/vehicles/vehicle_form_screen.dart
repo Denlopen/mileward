@@ -5,12 +5,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database.dart';
+import '../../data/odometer_box.dart';
 import '../../data/providers.dart';
 import '../../data/vehicle_kind.dart';
 import '../../design/tint.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/delete_section.dart';
 import '../../widgets/swatch_button.dart';
+import '../fuel/odometer_field.dart';
 import 'kind_picker.dart';
 import 'vehicle_form_logic.dart';
 import '../more/units.dart';
@@ -40,6 +42,9 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
   String _fuel = 'petrol';
   int? _paintArgb;
   Vehicle? _original;
+
+  /// Where a scan found the odometer, until a new vehicle is saved with it.
+  Rect? _odometerBox;
   bool _loading = true;
   bool _saving = false;
   String? _plateError;
@@ -147,6 +152,10 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
           fuelType: Value(_fuel),
           odometerKm: Value(km ?? 0),
           odometerUpdatedAt: Value(km != null ? DateTime.now() : null),
+          odometerBox: Value(switch (_odometerBox) {
+            final box? => writeOdometerBox(box),
+            null => null,
+          }),
           paintName: Value(paintName),
           paintArgb: Value(_paintArgb),
         ),
@@ -284,15 +293,14 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
                 selected: {_fuel},
                 onSelectionChanged: (s) => setState(() => _fuel = s.first),
               ),
-              TextFormField(
+              OdometerField(
                 controller: _odometer,
-                decoration: fieldDeco(
-                  'Odometer',
-                  suffix: _units.distanceUnit,
-                  helper: 'Current reading. Leave blank if you\'re not sure.',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                vehicleId: widget.vehicleId,
+                date: DateTime.now(),
+                box: _odometerBox,
+                onBox: (box) => setState(() => _odometerBox = box),
+                helper: 'Current reading. Leave blank if you\'re not sure.',
+                enabled: !_saving,
                 validator: _units.checkOdometer,
               ),
             ],

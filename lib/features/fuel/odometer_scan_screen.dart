@@ -21,14 +21,19 @@ import 'photo_source.dart';
 
 /// Takes or picks a dashboard photo and gives the reading the user confirmed,
 /// in the units the app shows, or null when they backed out. [date], [was] and
-/// [fuelId] are the record's, to check the number against the others.
+/// the id are the record's, to check the number against the others. Without a
+/// [vehicleId] the caller keeps the [box] itself.
 Future<int?> scanOdometer(
   BuildContext context,
   WidgetRef ref, {
-  required int vehicleId,
+  required int? vehicleId,
   required DateTime date,
   int? was,
   int? fuelId,
+  int? visitId,
+  int? tyreId,
+  Rect? box,
+  ValueChanged<Rect>? onBox,
 }) async {
   final db = ref.read(databaseProvider);
   final pick = ref.read(photoPickerProvider);
@@ -56,17 +61,31 @@ Future<int?> scanOdometer(
   if (path == null) return null;
 
   try {
-    final car = await db.vehicleById(vehicleId);
-    final past = await pastReadings(db, vehicleId, was: was, fuelId: fuelId);
+    PastReadings past = (readings: const [], car: null);
+    if (vehicleId != null) {
+      final car = await db.vehicleById(vehicleId);
+      box = readOdometerBox(car?.odometerBox);
+      past = await pastReadings(
+        db,
+        vehicleId,
+        was: was,
+        fuelId: fuelId,
+        visitId: visitId,
+        tyreId: tyreId,
+      );
+    }
     if (!navigator.mounted) return null;
     return await navigator.push<int>(
       MaterialPageRoute(
         builder: (_) => OdometerScanScreen(
           path: path!,
-          box: readOdometerBox(car?.odometerBox),
+          box: box,
           date: date,
           past: past,
-          onBox: (box) => db.saveOdometerBox(vehicleId, box),
+          onBox: (box) async {
+            if (vehicleId != null) await db.saveOdometerBox(vehicleId, box);
+            onBox?.call(box);
+          },
         ),
       ),
     );

@@ -24,8 +24,8 @@ No account, no cloud, no tracking.
 - **Reminders:** notifications before a service or renewal is due
 - **Insights:** spending by category, cost of ownership and a care score
 - **Receipt scanning:** fills in a fuel fill-up from a photo of the receipt
-- **Odometer scanning:** reads the mileage for a fill-up from a photo of the
-  dashboard, for you to check
+- **Odometer scanning:** reads the mileage from a photo of the dashboard, for
+  you to check
 - **Warning-light guide:** what the lights on your dashboard mean
 - **Backup and restore:** one file that you keep wherever you like, or share to
   Nextcloud or another app

@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +7,7 @@ import '../../../data/database.dart';
 import '../../../data/providers.dart';
 import '../../data/vehicle_kind.dart';
 import '../fuel/odometer_check.dart';
+import '../fuel/odometer_field.dart';
 import '../vehicles/vehicle_form_logic.dart';
 import '../more/units.dart';
 import '../../design/units.dart';
@@ -386,16 +386,16 @@ class _TyreFormScreenState extends ConsumerState<TyreFormScreen> {
                 textCapitalization: TextCapitalization.characters,
                 textInputAction: TextInputAction.next,
               ),
-              TextFormField(
+              OdometerField(
                 controller: _odometer,
-                decoration: fieldDeco(
-                  'Odometer at fitting (optional)',
-                  suffix: _units.distanceUnit,
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: _units.checkOdometer,
+                vehicleId: widget.vehicleId,
+                date: _fittingDate,
+                was: _original?.odometerKm,
+                tyreId: widget.tyreId,
+                label: 'Odometer at fitting (optional)',
+                enabled: !_saving,
                 textInputAction: TextInputAction.next,
+                validator: _units.checkOdometer,
               ),
             ],
           ),
