@@ -45,10 +45,9 @@ The app is in English only for now.
   backups are the files you export or share yourself, so make one before you
   change phones or uninstall the app. When you share one, the app you pick does
   the uploading.
-- Receipts are read on the phone by [Tesseract](https://github.com/tesseract-ocr/tesseract),
-  which is open source and works offline.
-- Dashboard photos are read on the phone by [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s
-  models, also open source and offline.
+- Receipts and dashboard photos are read on the phone by
+  [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s models, which are open
+  source and work offline.
 
 ## Status
 

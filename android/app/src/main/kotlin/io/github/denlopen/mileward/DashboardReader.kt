@@ -19,16 +19,20 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Reads the text on a dashboard with PaddleOCR, on the phone. Tesseract, which reads the receipts,
- * expects a printed page and misses most odometers. Slow: not for the main thread.
+ * Reads the text on a dashboard or a receipt with PaddleOCR, on the phone. Slow: not for the main
+ * thread.
  */
 class DashboardReader(private val context: Context) {
     private val runtime = OrtEnvironment.getEnvironment()
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    /** Each piece of text with how sure the model is and its place, as fractions of the photo. */
-    fun read(path: String): List<Map<String, Any>> {
-        val photo = uprightPhoto(path, LONG_SIDE)
+    /**
+     * Each piece of text with how sure the model is and its place, as fractions of the photo. Also its
+     * corners in pixels, clockwise from the top left, which show how far the photo is tilted. The
+     * letters are read from the photo at [longSide]; a receipt's small print needs more than a dashboard.
+     */
+    fun read(path: String, longSide: Int = LONG_SIDE): List<Map<String, Any>> {
+        val photo = uprightPhoto(path, longSide)
         val boxes = open("det.onnx").use { find(it, photo) }
         if (boxes.isEmpty()) return emptyList()
         return open("rec.onnx").use { model ->
@@ -39,6 +43,7 @@ class DashboardReader(private val context: Context) {
                 mapOf(
                     "text" to text,
                     "sure" to sure.toDouble(),
+                    "corners" to box.flatMap { listOf(it.x.toDouble(), it.y.toDouble()) },
                     "left" to fraction(box.minOf { it.x }, photo.width),
                     "top" to fraction(box.minOf { it.y }, photo.height),
                     "right" to fraction(box.maxOf { it.x }, photo.width),
@@ -158,12 +163,13 @@ class DashboardReader(private val context: Context) {
         }
     }
 
-    private companion object {
-        const val LONG_SIDE = 1280
-        const val SHORT_SIDE = 736
-        const val LINE_HEIGHT = 48
-        const val LINE_WIDTH = 320
-        const val MAX_LINE_WIDTH = 3200f
-        const val SURE = .5f
+    companion object {
+        const val RECEIPT_SIDE = 2000
+        private const val LONG_SIDE = 1280
+        private const val SHORT_SIDE = 736
+        private const val LINE_HEIGHT = 48
+        private const val LINE_WIDTH = 320
+        private const val MAX_LINE_WIDTH = 3200f
+        private const val SURE = .5f
     }
 }

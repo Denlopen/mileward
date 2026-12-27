@@ -24,8 +24,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 if (call.method == "read") {
                     val path = call.argument<String>("path")!!
-                    val evenShadows = call.argument<Boolean>("evenShadows")!!
-                    answer(result) { TextReader(applicationContext).read(path, evenShadows) }
+                    answer(result) { DashboardReader(applicationContext).read(path, DashboardReader.RECEIPT_SIDE) }
                 } else {
                     result.notImplemented()
                 }

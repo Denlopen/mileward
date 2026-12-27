@@ -378,6 +378,60 @@ subsidy Prica           RM1.990/L
     });
   });
 
+  group('receipts as PaddleOCR reads them', () {
+    (double?, double?, double?) amounts(String text) {
+      final r = parseFuelReceipt(text, now: now);
+      return (r.liters, r.pricePerLiter, r.total);
+    }
+
+    for (final litres in ['11.54 1itre', '11.54_1itre', '11.54_litre']) {
+      test('$litres, with the price per litre below', () {
+        expect(
+          amounts(
+            '$litres Pump # 01\nFuel   RM   30.00 A\n2.600 RM / litre\n'
+            'Total   RM   30.00',
+          ),
+          (11.54, 2.6, 30.0),
+        );
+      });
+    }
+
+    test('"RM / 1itre" is a price', () {
+      expect(
+        amounts('38.61 litre Pump # 07\n2.590 RM / 1itre\nTotal   RM   100.00'),
+        (38.61, 2.59, 100.0),
+      );
+    });
+
+    test('a price per litre alone is never taken for litres', () {
+      expect(amounts('2.600 RM / litre\nTotal   RM   30.00'), (
+        11.54,
+        2.6,
+        30.0,
+      ));
+    });
+
+    test('a table with its labels in the row above', () {
+      expect(
+        amounts(
+          'Item   U\\Price   Qnty Amount\n'
+          'Fuel 95   P3 2.200   22.73 50.00 R\nTOTAL SALES   RM 50.00',
+        ),
+        (22.73, 2.2, 50.0),
+      );
+    });
+
+    test('a table row that does not multiply out is not used', () {
+      expect(
+        amounts(
+          'Item   U\\Price   Qnty Amount\n'
+          'Fuel 95   P3 2.200   22.73 60.00 R\nTOTAL SALES   RM 60.00',
+        ).$1,
+        isNull,
+      );
+    });
+  });
+
   test('the price is the number after the @', () {
     final r = parseFuelReceipt('7,190 © @ 3.18\nAMOUNT RM22.67', now: now);
     expect((r.liters, r.pricePerLiter, r.total), (7.13, 3.18, 22.67));

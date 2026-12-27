@@ -116,6 +116,12 @@ String _fixDigits(String line) {
   }
 }
 
+/// "38.61 litre" can be read as "38.61_1itre" or "38.61 1itre".
+final _looseLitre = RegExp(
+  r'(?<![A-Za-z])[\s_]*[1Il|](?=it(?:re|er)s?\b)',
+  caseSensitive: false,
+);
+
 /// "3.200 L @ 2.15" can be read as "3.200 £ @ 2.15".
 final _poundForL = RegExp(r'(?<=\d\s*)£\s*@');
 
@@ -123,6 +129,9 @@ final _litersWord = RegExp(r'\b(LITRES?|LITERS?|LTRS?|VOL(UME)?|QTY)\b');
 final _litersSuffix = RegExp(
   r'(\d+\.\d{1,3})\s*(L|LTR|LTRS|LITRES?|LITERS?)\b',
 );
+
+/// "2.600 RM / litre" is a price, not litres.
+final _perLitreWord = RegExp(r'/\s*(LITRES?|LITERS?|LTRS?)\b');
 final _priceWord = RegExp(r'(RM\s*/\s*L|/\s*L\b|/\s*LTR|PRICE|UNIT|HARGA|@)');
 final _totalWord = RegExp(r'\b(TOTAL|AMOUNT|AMT|JUMLAH|NETT|SALE)\b');
 final _notTotal = RegExp(
@@ -284,8 +293,9 @@ FuelReceipt parseFuelReceipt(
     for (final l in text.split(RegExp(r'\r?\n')))
       // Before upper-casing too, so a lowercase l still reads as 1.
       if (l.trim().isNotEmpty)
-        _fixDigits(_fixDigits(l.trim()).toUpperCase())
-            .replaceAllMapped(_poundForL, (m) => 'L @'),
+        _fixDigits(
+          _fixDigits(l.trim().replaceAll(_looseLitre, ' l')).toUpperCase(),
+        ).replaceAllMapped(_poundForL, (m) => 'L @'),
   ];
   // Read in the unit it is printed in, then turned into litres at the end.
   final gallons = printed.any(_gallons.hasMatch);
@@ -341,7 +351,9 @@ FuelReceipt parseFuelReceipt(
     if (liters == null && suffix != null) {
       final v = double.parse(suffix.group(1)!);
       if (_inRange(v, volumeRange)) liters = v;
-    } else if (liters == null && !forMoney && _litersWord.hasMatch(line)) {
+    } else if (liters == null &&
+        !forMoney &&
+        _litersWord.hasMatch(line.replaceAll(_perLitreWord, ''))) {
       final v = nums.where((n) => _inRange(n, volumeRange)).firstOrNull;
       if (v != null) liters = v;
     }
@@ -363,6 +375,13 @@ FuelReceipt parseFuelReceipt(
     // Total: labelled amounts, skipping change, tax, cash tendered etc.
     if (_totalWord.hasMatch(line) && !_notTotal.hasMatch(line)) {
       totals.addAll(amounts.where((n) => _inRange(n, totalRange)));
+    }
+  }
+
+  if (!money.whole) {
+    if (_tableRow(lines, priceRange, volumeRange) case final row?) {
+      liters = row.liters;
+      price = row.price;
     }
   }
 
@@ -412,6 +431,30 @@ FuelReceipt parseFuelReceipt(
     date: _date(printed, today, monthFirst: gallons && money.code == 'USD'),
     station: _station(lines),
   );
+}
+
+final _tableHeader = RegExp(r'PRICE.*\b(QNTY|QTY|QUANTITY)\b.*\bAM');
+
+/// Litres and price from a table with its labels in a row of their own:
+/// "U\Price  Qnty  Amount". Only numbers that multiply out are used.
+({double liters, double price})? _tableRow(
+  List<String> lines,
+  (double, double) priceRange,
+  (double, double) volumeRange,
+) {
+  final header = lines.indexWhere(_tableHeader.hasMatch);
+  if (header < 0) return null;
+  for (final line in lines.skip(header + 1).take(3)) {
+    final n = _numbers(line);
+    for (var i = 0; i + 2 < n.length; i++) {
+      if (_inRange(n[i], priceRange) &&
+          _inRange(n[i + 1], volumeRange) &&
+          (n[i] * n[i + 1] - n[i + 2]).abs() <= 0.03) {
+        return (liters: n[i + 1], price: n[i]);
+      }
+    }
+  }
+  return null;
 }
 
 bool _oneDigitApart(double a, double b) {
