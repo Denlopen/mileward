@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart' show MethodCall, StandardMethodCodec;
@@ -617,14 +619,15 @@ void main() {
             as SpringCardRoute;
     expect(route.backT.value, 1.0);
 
-    // Drag it most of the way across; the page follows the finger linearly.
+    // Drag it most of the way across; the page follows the finger.
     await backGesture(tester, 'updateBackGestureProgress', {
       'touchOffset': <double>[300.0, 300.0],
       'progress': 0.6,
       'swipeEdge': 0,
     });
     await tester.pump();
-    expect(route.backT.value, closeTo(0.4, 1e-9));
+    await tester.pump(const Duration(milliseconds: 500)); // it catches up
+    expect(route.backT.value, closeTo(0.4, 1e-3));
 
     // Commit: the page finishes shrinking into the card and the route pops.
     await backGesture(tester, 'commitBackGesture');
@@ -660,7 +663,8 @@ void main() {
       'swipeEdge': 0,
     });
     await tester.pump();
-    expect(route.backT.value, closeTo(0.5, 1e-9));
+    await tester.pump(const Duration(milliseconds: 500)); // it catches up
+    expect(route.backT.value, closeTo(0.5, 1e-3));
 
     // Cancel: the page springs back open and the route's transition resumes.
     await backGesture(tester, 'cancelBackGesture');
@@ -698,7 +702,8 @@ void main() {
       'swipeEdge': 0,
     });
     await tester.pump();
-    expect(route.backFollowX.value, closeTo(30, 1e-9));
+    await tester.pump(const Duration(milliseconds: 500)); // it catches up
+    expect(route.backFollowX.value, closeTo(30, 1e-3));
 
     // A long drag is capped so the page can't be flung off.
     await backGesture(tester, 'updateBackGestureProgress', {
@@ -707,7 +712,9 @@ void main() {
       'swipeEdge': 0,
     });
     await tester.pump();
-    expect(route.backFollowX.value, 50); // _kBackFollowMax
+    await tester.pump(const Duration(milliseconds: 500)); // it catches up
+    // _kBackFollowMax
+    expect(route.backFollowX.value, closeTo(50, 1e-3));
 
     // Committing eases the drift back toward the card before it pops.
     await backGesture(tester, 'commitBackGesture');
@@ -717,6 +724,43 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400)); // lands + pops
     expect(find.byType(InsuranceScreen), findsNothing);
 
+    await unmount(tester, db);
+  });
+
+  testWidgets('a slow back swipe moves the page on every frame', (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+    Future<void> at(String method, double x) => backGesture(tester, method, {
+      'touchOffset': <double>[x, 300.0],
+      'progress': x / 400,
+      'swipeEdge': 0,
+    });
+    await at('startBackGesture', 0);
+    await tester.pump();
+    final route =
+        ModalRoute.of(tester.element(find.byType(InsuranceScreen)))!
+            as SpringCardRoute;
+
+    // A slow finger: Android reports it only every fourth frame.
+    final moved = <double>[];
+    var last = route.backT.value!;
+    for (var frame = 0; frame < 60; frame++) {
+      if (frame % 4 == 0) await at('updateBackGestureProgress', 4.0 + frame);
+      await tester.pump(const Duration(microseconds: 16667));
+      final now = route.backT.value!;
+      if (frame >= 20) moved.add(last - now);
+      last = now;
+    }
+    // 4 px in 4 frames is 0.0025 a frame. No standing still, no jumps.
+    expect(moved.reduce(math.min), greaterThan(0.0015));
+    expect(moved.reduce(math.max), lessThan(0.0035));
+
+    await backGesture(tester, 'cancelBackGesture');
+    await settle(tester);
+    expect(route.backT.value, isNull);
     await unmount(tester, db);
   });
 

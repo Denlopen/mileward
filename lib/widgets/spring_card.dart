@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -84,6 +85,12 @@ const _kBackFollowX = 0.15;
 
 /// Cap on that sideways follow, so one long swipe doesn't fling the page.
 const _kBackFollowMax = 50.0;
+
+/// How closely the page chases the finger during a back swipe, per second.
+/// Android reports a slow swipe only every few frames, one whole pixel at a
+/// time, so a page set straight to each report moves in visible steps. This
+/// leaves it about 60 ms behind, and moving on every frame.
+const _kBackChase = 32.0;
 
 /// How open the page is when the card's picture has fully faded into it.
 const _kFaceGone = 0.5;
@@ -790,8 +797,8 @@ class _Window extends CustomClipper<RSuperellipse> {
 /// Claims the Android predictive back gesture for a [SpringCardRoute] so the
 /// page follows the swipe instead of ignoring it. [SpringCardRoute] is a plain
 /// [ModalRoute], so unlike a PageRoute it gets none of the framework's
-/// predictive back; this observes the gesture, drives [SpringCardRoute.backT]
-/// linearly while the finger moves, then settles the page into (commit) or
+/// predictive back; this observes the gesture, has [SpringCardRoute.backT]
+/// chase the finger while it moves, then settles the page into (commit) or
 /// back out of (cancel) the card.
 class _SpringCardBack extends StatefulWidget {
   const _SpringCardBack({required this.route, required this.child});
@@ -804,8 +811,13 @@ class _SpringCardBack extends StatefulWidget {
 }
 
 class _SpringCardBackState extends State<_SpringCardBack>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _settle;
+  late final Ticker _chase;
+  Duration _chasedAt = Duration.zero;
+  // Where the finger wants the page, and how it is moving there.
+  final _open = _Chaser(1);
+  final _drift = _Chaser(0);
   NavigatorState? _navigator;
   bool _claimed = false;
   bool _disposed = false;
@@ -818,6 +830,7 @@ class _SpringCardBackState extends State<_SpringCardBack>
       vsync: this,
       duration: const Duration(milliseconds: 280),
     );
+    _chase = createTicker(_follow);
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -832,7 +845,17 @@ class _SpringCardBackState extends State<_SpringCardBack>
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _settle.dispose();
+    _chase.dispose();
     super.dispose();
+  }
+
+  /// Moves the page one frame closer to the finger.
+  void _follow(Duration elapsed) {
+    final dt =
+        (elapsed - _chasedAt).inMicroseconds / Duration.microsecondsPerSecond;
+    _chasedAt = elapsed;
+    widget.route.backT.value = _open.step(dt);
+    widget.route.backFollowX.value = _drift.step(dt);
   }
 
   @override
@@ -849,16 +872,21 @@ class _SpringCardBackState extends State<_SpringCardBack>
     route._measurePart();
     _claimed = true;
     _startTouchX = backEvent.touchOffset?.dx;
-    route.backT.value = 1 - backEvent.progress;
+    _open.jumpTo(1 - backEvent.progress);
+    _drift.jumpTo(0);
+    route.backT.value = _open.value;
     route.backFollowX.value = 0;
+    _chasedAt = Duration.zero;
+    _chase
+      ..stop()
+      ..start();
     return true;
   }
 
   @override
   void handleUpdateBackGestureProgress(PredictiveBackEvent backEvent) {
     if (!_claimed) return;
-    final route = widget.route;
-    route.backT.value = 1 - backEvent.progress;
+    _open.target = 1 - backEvent.progress;
     // The page drifts with the finger as it shrinks, damped and capped so the
     // swipe feels attached without the page flying off.
     final touchX = backEvent.touchOffset?.dx;
@@ -867,7 +895,7 @@ class _SpringCardBackState extends State<_SpringCardBack>
     var follow = (touchX - startX) * _kBackFollowX;
     if (follow > _kBackFollowMax) follow = _kBackFollowMax;
     if (follow < -_kBackFollowMax) follow = -_kBackFollowMax;
-    route.backFollowX.value = follow;
+    _drift.target = follow;
   }
 
   @override
@@ -888,6 +916,7 @@ class _SpringCardBackState extends State<_SpringCardBack>
   /// into the card, 1 = fully open), then commits or abandons the pop. The
   /// sideways drift eases back to 0 so the page lands square in its card.
   void _settleTo(double target, {required bool commit}) {
+    _chase.stop();
     final route = widget.route;
     final from = route.backT.value ?? (commit ? 1.0 : 0.0);
     final fromFollowX = route.backFollowX.value;
@@ -920,6 +949,30 @@ class _SpringCardBackState extends State<_SpringCardBack>
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// A value drawn to [target] by a spring that never overshoots. It keeps its
+/// speed when the target moves, so uneven steps come out as one glide.
+class _Chaser {
+  _Chaser(this.value) : target = value;
+  double value;
+  double target;
+  double _speed = 0;
+
+  void jumpTo(double to) {
+    value = target = to;
+    _speed = 0;
+  }
+
+  /// Exact for any [dt] in seconds, so a dropped frame can't upset it.
+  double step(double dt) {
+    final gap = value - target;
+    final pull = _speed + _kBackChase * gap;
+    final left = math.exp(-_kBackChase * dt);
+    value = target + (gap + pull * dt) * left;
+    _speed = (_speed - _kBackChase * pull * dt) * left;
+    return value;
+  }
 }
 
 /// Lets the page be pulled down from its top to close, App Store style.
