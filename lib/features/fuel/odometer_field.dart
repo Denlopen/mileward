@@ -110,34 +110,15 @@ class _OdometerFieldState extends ConsumerState<OdometerField> {
                     Transform.translate(offset: Offset(0, down), child: child),
                 child: child,
               ),
-              // Taps just off the circle count too.
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                excludeFromSemantics: true,
-                onTap: widget.enabled ? _scan : null,
-                child: SizedBox.square(
-                  dimension: kMinInteractiveDimension,
-                  child: Align(
-                    // Ends where the other rows do.
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                      key: const Key('scan-odometer'),
-                      tooltip: 'Scan the odometer',
-                      // Tinted like the cards' buttons: the plain icons in
-                      // other rows are not buttons of their own.
-                      style: IconButton.styleFrom(
-                        backgroundColor: accent.withValues(alpha: 0.12),
-                        foregroundColor: accent,
-                        fixedSize: const Size.square(36),
-                        minimumSize: const Size.square(36),
-                        padding: EdgeInsets.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: widget.enabled ? _scan : null,
-                      icon: const Icon(Icons.photo_camera_outlined, size: 20),
-                    ),
-                  ),
-                ),
+              child: RowButton(
+                buttonKey: const Key('scan-odometer'),
+                tooltip: 'Scan the odometer',
+                // Tinted like the cards' buttons: the plain icons in other
+                // rows are not buttons of their own.
+                background: accent.withValues(alpha: 0.12),
+                foreground: accent,
+                onPressed: widget.enabled ? _scan : null,
+                icon: Icons.photo_camera_outlined,
               ),
             ),
           ),

@@ -138,11 +138,13 @@ class DateField extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: () => _pick(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              Expanded(
+        child: Row(
+          children: [
+            Expanded(
+              // Around the text only, so the clear button fits beside it and
+              // the row keeps its height when a date is set.
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -163,28 +165,96 @@ class DateField extends StatelessWidget {
                   ],
                 ),
               ),
-              if (v != null && onCleared != null)
-                IconButton(
-                  tooltip: 'Clear $label',
-                  onPressed: onCleared,
-                  icon: Icon(
-                    Icons.cancel_rounded,
-                    size: 20,
-                    color: colors.secondaryLabel.withValues(alpha: 0.6),
-                  ),
-                )
-              else
-                Icon(
-                  Icons.calendar_today_outlined,
-                  size: 18,
-                  color: colors.secondaryLabel.withValues(alpha: 0.6),
-                ),
-            ],
-          ),
+            ),
+            if (v != null && onCleared != null)
+              RowButton(
+                tooltip: 'Clear $label',
+                onPressed: onCleared,
+                foreground: colors.secondaryLabel.withValues(alpha: 0.6),
+                icon: Icons.cancel_rounded,
+              )
+            else
+              RowIcon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: colors.secondaryLabel.withValues(alpha: 0.6),
+              ),
+          ],
         ),
       ),
     );
   }
+}
+
+/// The width every icon at the end of a form row is centred in, so that they
+/// line up under each other whatever their size.
+const double kRowIconSlot = 36;
+
+/// An icon at the end of a form row that is not a button of its own.
+class RowIcon extends StatelessWidget {
+  const RowIcon(this.icon, {super.key, this.size, this.color});
+
+  final IconData icon;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: kRowIconSlot,
+    child: Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Icon(icon, size: size, color: color),
+    ),
+  );
+}
+
+/// A round button at the end of a form row, in line with every [RowIcon].
+class RowButton extends StatelessWidget {
+  const RowButton({
+    super.key,
+    this.buttonKey,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.foreground,
+    this.background,
+  });
+
+  final Key? buttonKey;
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Color? foreground;
+  final Color? background;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    // Taps just off the circle count too.
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    onTap: onPressed,
+    child: SizedBox.square(
+      dimension: kMinInteractiveDimension,
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: IconButton(
+          key: buttonKey,
+          tooltip: tooltip,
+          style: IconButton.styleFrom(
+            backgroundColor: background,
+            foregroundColor: foreground,
+            fixedSize: const Size.square(kRowIconSlot),
+            minimumSize: const Size.square(kRowIconSlot),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: onPressed,
+          icon: Icon(icon, size: 20),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Field decoration for forms: label inside the field, optional hint,

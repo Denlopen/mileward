@@ -522,7 +522,7 @@ class _ScanCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(
               children: [
                 Container(
@@ -566,7 +566,8 @@ class _ScanCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
+                // In line with the icons in the rows below.
+                RowIcon(
                   Icons.chevron_right,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
                 ),

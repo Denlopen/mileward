@@ -205,7 +205,7 @@ class _RoadTaxFormScreenState extends ConsumerState<RoadTaxFormScreen> {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Insurance too?'),
                     subtitle: const Text('Log both in one form'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                    trailing: const RowIcon(Icons.chevron_right_rounded),
                     onTap: _saving
                         ? null
                         : () => context.pushReplacement(

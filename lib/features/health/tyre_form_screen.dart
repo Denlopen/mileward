@@ -576,7 +576,7 @@ class _CopyRow extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
+              RowIcon(
                 chosen
                     ? Icons.check_circle_rounded
                     : Icons.content_copy_rounded,
