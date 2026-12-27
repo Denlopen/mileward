@@ -97,6 +97,16 @@ const _kBackChase = 32.0;
 /// shrinking alone they stay nearly square until it is close to its card.
 const _kBackRound = 0.1;
 
+/// How much a back swipe shrinks the page around its centre, on top of it
+/// closing into its card, and the share of the swipe that takes. The card is
+/// nearly as wide as the screen, so without this there is no gap beside the
+/// page to drift into.
+const _kBackShrink = 0.1;
+const _kBackShrinkBy = 0.4;
+
+/// The gap (px) the page keeps from the screen's sides as it drifts.
+const _kBackEdge = 8.0;
+
 /// How open the page is when the card's picture has fully faded into it.
 const _kFaceGone = 0.5;
 
@@ -391,7 +401,6 @@ class _CardMorph extends StatelessWidget {
             // page isn't moved in the tree on the last frame, which would
             // cost a relayout right as it lands.
             final gesture = backT.value;
-            final fx = backFollowX.value;
             final atRest =
                 gesture == null &&
                 raw.status == AnimationStatus.completed &&
@@ -404,7 +413,12 @@ class _CardMorph extends StatelessWidget {
             // around its centre while being pulled, and moved along with the
             // finger, so it follows the angle of the swipe. A closing page
             // flies back to its card from wherever it was let go.
-            final s = 1 - _kPullShrink * p;
+            final swiped = gesture == null
+                ? 0.0
+                : Curves.easeOut.transform(
+                    ((1 - gesture) / _kBackShrinkBy).clamp(0.0, 1.0),
+                  );
+            final s = (1 - _kPullShrink * p) * (1 - _kBackShrink * swiped);
             final target = Rect.fromCenter(
               center: full.center.translate(pullX.value, 40 * p),
               width: full.width * s,
@@ -421,6 +435,13 @@ class _CardMorph extends StatelessWidget {
             );
             // The visible window grows from the card to the page.
             final window = Rect.lerp(start, target, t)!;
+            // It drifts with a back swipe only as far as the gap beside it.
+            final fx = backFollowX.value
+                .clamp(
+                  -math.max(0.0, window.left - _kBackEdge),
+                  math.max(0.0, full.right - window.right - _kBackEdge),
+                )
+                .toDouble();
             // Either way of dragging it closed rounds its corners early on.
             final round = math.max(
               p * 3,

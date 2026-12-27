@@ -775,6 +775,58 @@ void main() {
     await unmount(tester, db);
   });
 
+  testWidgets('a back swipe keeps the whole page on screen', (tester) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+    final page = find.byType(InsuranceScreen);
+    Rect shown() {
+      final clip = find.ancestor(
+        of: page,
+        matching: find.byWidgetPredicate(
+          (w) => w is ClipRSuperellipse && w.clipper != null,
+        ),
+      );
+      final r = tester
+          .widget<ClipRSuperellipse>(clip)
+          .clipper!
+          .getClip(const Size(420, 1800));
+      return Rect.fromLTRB(
+        r.left,
+        r.top,
+        r.right,
+        r.bottom,
+      ).shift(tester.getTopLeft(clip));
+    }
+
+    // From either edge; the finger travels most of the screen.
+    for (final (edge, from, way) in [(0, 0.0, 1), (1, 420.0, -1)]) {
+      Future<void> at(String method, double progress) =>
+          backGesture(tester, method, {
+            'touchOffset': <double>[from + way * 400 * progress, 300.0],
+            'progress': progress,
+            'swipeEdge': edge,
+          });
+      await at('startBackGesture', 0);
+      await tester.pump();
+      expect(shown().width, 420); // no jump as it starts
+      for (final progress in [0.2, 0.4, 0.8]) {
+        await at('updateBackGestureProgress', progress);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        final r = shown();
+        final why = 'edge $edge at $progress: $r';
+        expect(r.left, greaterThanOrEqualTo(7.9), reason: why);
+        expect(r.right, lessThanOrEqualTo(412.1), reason: why);
+        expect((r.center.dx - 210) * way, greaterThan(1), reason: why);
+      }
+      await backGesture(tester, 'cancelBackGesture');
+      await settle(tester);
+      expect(shown(), const Rect.fromLTWH(0, 0, 420, 1800));
+    }
+    await unmount(tester, db);
+  });
+
   testWidgets('a slow back swipe moves the page on every frame', (
     tester,
   ) async {
