@@ -92,6 +92,11 @@ const _kBackFollowMax = 50.0;
 /// leaves it about 60 ms behind, and moving on every frame.
 const _kBackChase = 32.0;
 
+/// How far into a back swipe the page's corners are fully round, as a share
+/// of the swipe. Early, as they are when the page is pulled down: tied to the
+/// shrinking alone they stay nearly square until it is close to its card.
+const _kBackRound = 0.1;
+
 /// How open the page is when the card's picture has fully faded into it.
 const _kFaceGone = 0.5;
 
@@ -416,9 +421,18 @@ class _CardMorph extends StatelessWidget {
             );
             // The visible window grows from the card to the page.
             final window = Rect.lerp(start, target, t)!;
+            // Either way of dragging it closed rounds its corners early on.
+            final round = math.max(
+              p * 3,
+              gesture == null ? 0.0 : (1 - gesture) / _kBackRound,
+            );
             final radius = math.max(
               0.0,
-              lerpDouble(card.radius * k, kCardRadius * math.min(1, p * 3), t)!,
+              lerpDouble(
+                card.radius * k,
+                kCardRadius * round.clamp(0.0, 1.0),
+                t,
+              )!,
             );
             // Where the card's corner falls on the page, and how much bigger
             // the page draws what they share: under the header at the same

@@ -727,6 +727,54 @@ void main() {
     await unmount(tester, db);
   });
 
+  testWidgets('a back swipe rounds the corners as pulling down does', (
+    tester,
+  ) async {
+    final db = await withPolicy(tester);
+    await tester.tap(homeCard().first);
+    await settle(tester);
+    final page = find.byType(InsuranceScreen);
+    final route = ModalRoute.of(tester.element(page))! as SpringCardRoute;
+    double corner() => tester
+        .widgetList<ClipRSuperellipse>(
+          find.ancestor(of: page, matching: find.byType(ClipRSuperellipse)),
+        )
+        .map((c) => c.clipper)
+        .nonNulls
+        .single
+        .getClip(const Size(420, 1800))
+        .tlRadiusX;
+    expect(corner(), 0);
+
+    route.pull.value = 100;
+    await tester.pump();
+    final pulled = corner();
+    expect(pulled, greaterThan(10));
+    route.pull.value = 0;
+    await tester.pump();
+
+    Future<void> at(String method, double progress) =>
+        backGesture(tester, method, {
+          'touchOffset': <double>[400 * progress, 300.0],
+          'progress': progress,
+          'swipeEdge': 0,
+        });
+    await at('startBackGesture', 0);
+    await tester.pump();
+    expect(corner(), 0); // grows from square, no jump
+    for (final progress in [0.12, 0.4, 0.8]) {
+      await at('updateBackGestureProgress', progress);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(corner(), closeTo(pulled, 1), reason: 'at $progress');
+    }
+
+    await backGesture(tester, 'cancelBackGesture');
+    await settle(tester);
+    expect(corner(), 0);
+    await unmount(tester, db);
+  });
+
   testWidgets('a slow back swipe moves the page on every frame', (
     tester,
   ) async {
