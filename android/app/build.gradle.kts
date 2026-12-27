@@ -41,6 +41,13 @@ android {
         versionName = flutter.versionName
     }
 
+    // Otherwise the APK carries a list of its libraries that only Google can read, which F-Droid
+    // doesn't allow.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     signingConfigs {
         if (keyFile.exists()) {
             create("release") {
