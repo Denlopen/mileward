@@ -2,10 +2,6 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-        // Only for Tesseract, which isn't on Maven Central.
-        maven("https://jitpack.io") {
-            content { includeGroup("cz.adaptech.tesseract4android") }
-        }
     }
 }
 

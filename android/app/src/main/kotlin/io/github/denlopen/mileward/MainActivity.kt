@@ -15,6 +15,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Versions that read receipts with Tesseract unpacked its 4 MB model here.
+        reading.execute { File(noBackupFilesDir, "tessdata").deleteRecursively() }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mileward/region")
             .setMethodCallHandler { call, result ->
                 if (call.method == "fromTimeZone") result.success(zoneRegion())

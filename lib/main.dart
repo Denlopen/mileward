@@ -31,10 +31,6 @@ void main() {
     ], await rootBundle.loadString('assets/fonts/Inter-OFL.txt'));
     // Photo scanning: native libraries, so Flutter doesn't list them itself.
     for (final name in [
-      'Tesseract',
-      'Leptonica',
-      'libjpeg',
-      'libpng',
       'PaddleOCR',
       'ONNX Runtime',
       'ONNX Runtime components',

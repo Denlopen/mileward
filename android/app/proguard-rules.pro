@@ -1,5 +1,2 @@
-# Tesseract's native code looks these up by name.
--keep class com.googlecode.tesseract.android.** { *; }
--keep class com.googlecode.leptonica.android.** { *; }
-# So does ONNX Runtime's.
+# ONNX Runtime's native code looks these up by name.
 -keep class ai.onnxruntime.** { *; }
