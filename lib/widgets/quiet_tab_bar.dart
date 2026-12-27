@@ -111,14 +111,15 @@ class QuietTabBar extends StatelessWidget {
             const SizedBox(width: 10),
             Tooltip(
               message: 'Log',
-              child: Semantics(
-                button: true,
-                label: 'Log a fill-up, service or record',
-                excludeSemantics: true,
-                child: LaunchSource(
-                  radius: height / 2,
-                  fill: solidGlass(context),
-                  builder: (context, origin) => _BarGlass(
+              child: LaunchSource(
+                radius: height / 2,
+                fill: solidGlass(context),
+                builder: (context, origin) => Semantics(
+                  button: true,
+                  label: 'Log a fill-up, service or record',
+                  excludeSemantics: true,
+                  onTap: () => onLog(origin),
+                  child: _BarGlass(
                     child: Material(
                       color: glass,
                       shape: shape,
@@ -212,6 +213,7 @@ class _TabButton extends StatelessWidget {
         selected: selected,
         label: '${tab.label}, tab ${index + 1} of $count',
         excludeSemantics: true,
+        onTap: onTap,
         child: InkResponse(
           onTap: onTap,
           radius: 28,

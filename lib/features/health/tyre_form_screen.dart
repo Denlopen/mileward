@@ -561,6 +561,7 @@ class _CopyRow extends StatelessWidget {
       selected: chosen,
       label: 'Copy ${spec.name}, $detail',
       excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         child: Padding(

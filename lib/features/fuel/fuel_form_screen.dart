@@ -515,6 +515,7 @@ class _ScanCard extends StatelessWidget {
       enabled: onTap != null,
       label: scanning ? 'Reading receipt' : 'Scan a receipt',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: scheme.primaryContainer,
         shape: kCardShape,
