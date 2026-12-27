@@ -414,37 +414,41 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     );
   }
 
-  Widget _dueGroup({String lead = ''}) => FormGroup(
-    header: 'Next one due',
-    footer:
-        '${lead}Copy it from the workshop sticker. Home counts down '
-        'to whichever comes first.',
-    children: [
-      DueKmField(
-        controller: _nextKm,
-        label: 'Odometer when due (optional)',
-        units: _units,
-        readings: _odometer,
-        at: () => _units.readKm(_odometer.text),
-        now: () => _carAfter,
-        textInputAction: TextInputAction.next,
-        validator: _checkNext,
+  Widget _dueGroup({String lead = ''}) {
+    final gap = lastGap(_type, _visits, except: widget.logId);
+    return ListenableBuilder(
+      listenable: Listenable.merge([_odometer, _nextKm]),
+      builder: (context, _) => FormGroup(
+        header: 'Next one due',
+        footer:
+            '${lead}Copy it from the workshop sticker. Home counts down '
+            'to whichever comes first.',
+        children: [
+          DueKmField(
+            controller: _nextKm,
+            label: 'Odometer when due (optional)',
+            units: _units,
+            readings: _odometer,
+            at: () => _units.readKm(_odometer.text),
+            now: () => _carAfter,
+            textInputAction: TextInputAction.next,
+            validator: _checkNext,
+          ),
+          DateField(
+            label: 'Due date',
+            value: _nextDate,
+            firstDate: DateTime(2000),
+            lastDate: DateTime(DateTime.now().year + 15),
+            onChanged: (d) => setState(() => _nextDate = d),
+            onCleared: () => setState(() => _nextDate = null),
+          ),
+          // Left out when there is nothing to offer: an empty row would
+          // still get a divider.
+          if (gap != null) ?_sameAsLast(gap),
+        ],
       ),
-      DateField(
-        label: 'Due date',
-        value: _nextDate,
-        firstDate: DateTime(2000),
-        lastDate: DateTime(DateTime.now().year + 15),
-        onChanged: (d) => setState(() => _nextDate = d),
-        onCleared: () => setState(() => _nextDate = null),
-      ),
-      if (lastGap(_type, _visits, except: widget.logId) case final gap?)
-        ListenableBuilder(
-          listenable: Listenable.merge([_odometer, _nextKm]),
-          builder: (context, _) => _sameAsLast(gap),
-        ),
-    ],
-  );
+    );
+  }
 
   /// Also speaks for the due date, which has no line of its own.
   String? _checkNext(String? raw) =>
@@ -468,7 +472,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
 
   /// Offers the gap set last time, while nothing is filled in. The distance
   /// needs this visit's reading to count from.
-  Widget _sameAsLast(DueGap gap) {
+  Widget? _sameAsLast(DueGap gap) {
     final at = _units.readKm(_odometer.text);
     final km = at == null ? null : gap.km;
     final months = gap.months, days = gap.days;
@@ -476,7 +480,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     if (_nextKm.text.isNotEmpty ||
         _nextDate != null ||
         (km == null && !dated)) {
-      return const SizedBox.shrink();
+      return null;
     }
     final parts = [
       if (km != null) _units.distance(km),

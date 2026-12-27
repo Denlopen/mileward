@@ -157,6 +157,14 @@ void main() {
       find.text('Same as last time: 7,000 km or 4 months'),
     );
     expect(find.textContaining('Same as last time'), findsNothing);
+    // Only the line between the reading and the date: none left under it.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(FormGroup, 'Due date'),
+        matching: find.byType(Divider),
+      ),
+      findsOneWidget,
+    );
     await tapVisible(
       tester,
       find.widgetWithText(FilledButton, 'Add service visit'),
