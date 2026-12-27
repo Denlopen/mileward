@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mileward/theme.dart';
@@ -63,5 +65,43 @@ void main() {
     expect(calendar, findsNWidgets(2));
     expect(tester.getCenter(calendar.last).dx, closeTo(x, 0.1));
     expect(tester.getSize(rows.last).height, height);
+  });
+
+  testWidgets('a screen reader can open a date and clear it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    DateTime? ends = DateTime(2026, 6, 10);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(const Color(0xFF2F5F8F), Brightness.light),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => DateField(
+              label: 'Ends',
+              value: ends,
+              firstDate: DateTime(2000),
+              lastDate: DateTime(2040),
+              onChanged: (_) {},
+              onCleared: () => setState(() => ends = null),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final date = find.semantics.byLabel('Ends, Wed 10 Jun 2026');
+    expect(date, findsOne);
+    expect(
+      date.evaluate().single.getSemanticsData().hasAction(SemanticsAction.tap),
+      isTrue,
+    );
+    tester.semantics.tap(
+      find.semantics.byPredicate(
+        (node) => node.getSemanticsData().tooltip == 'Clear Ends',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(ends, isNull);
+    expect(find.semantics.byLabel('Ends, Not set'), findsOne);
+    semantics.dispose();
   });
 }

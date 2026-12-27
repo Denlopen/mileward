@@ -134,8 +134,10 @@ class DateField extends StatelessWidget {
     final shown = v == null ? emptyText : fmtLongDate.format(v);
     return Semantics(
       button: true,
+      // A node of its own, so the clear button inside stays a second one that
+      // screen readers can reach.
+      container: true,
       label: '$label, $shown',
-      excludeSemantics: true,
       child: InkWell(
         onTap: () => _pick(context),
         child: Row(
@@ -145,24 +147,26 @@ class DateField extends StatelessWidget {
               // the row keeps its height when a date is set.
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w500,
+                child: ExcludeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      shown,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: v == null ? colors.secondaryLabel : null,
+                      const SizedBox(height: 3),
+                      Text(
+                        shown,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: v == null ? colors.secondaryLabel : null,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
