@@ -305,7 +305,7 @@ void main() {
 
   for (final (what, label) in [
     ('Service or repair', 'Odometer (optional)'),
-    ('Tyre', 'Odometer at fitting (optional)'),
+    ('Tyre', 'Odometer (optional)'),
   ]) {
     scanTest(
       '$what: the number goes in the form, the box is shared',

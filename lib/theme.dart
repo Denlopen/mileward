@@ -254,6 +254,9 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
         borderRadius: BorderRadius.all(Radius.circular(12)),
         borderSide: BorderSide.none,
       ),
+      // Large text wraps instead of ending in "…".
+      helperMaxLines: 4,
+      errorMaxLines: 4,
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: ground,

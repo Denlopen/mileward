@@ -192,7 +192,7 @@ void main() {
   _logTest('an impossible tyre odometer is refused', (t, db, v) async {
     await _open(t, 'Tyre');
     await t.enterText(_field('Brand'), 'Brand A');
-    await t.enterText(_field('Odometer at fitting (optional)'), '9' * 25);
+    await t.enterText(_field('Odometer (optional)'), '9' * 25);
     await _save(t, 'Add tyre');
 
     expect(find.text('Enter whole kilometres, e.g. 50000'), findsOneWidget);

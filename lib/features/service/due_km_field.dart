@@ -59,7 +59,7 @@ class DueKmField extends StatelessWidget {
               label,
               suffix: units.distanceUnit,
               helper: _outcome(due, at, car),
-            ).copyWith(helperMaxLines: 2),
+            ),
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             textInputAction: textInputAction,

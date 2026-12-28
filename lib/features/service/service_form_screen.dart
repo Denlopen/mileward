@@ -376,8 +376,9 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
                     child: TextFormField(
                       controller: _discount,
                       decoration: fieldDeco(
-                        'Discount (optional)',
+                        'Discount',
                         suffix: _money.symbol,
+                        helper: 'Optional',
                       ),
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
