@@ -25,7 +25,8 @@ No account, no cloud, no tracking.
 - **Renew together:** log insurance and road tax in one form when they end on
   the same day
 - **Insights:** spending by category, cost of ownership and a care score
-- **Receipt scanning:** fills in a fuel fill-up from a photo of the receipt
+- **Receipt and pump scanning:** fills in a fuel fill-up from a photo of the
+  receipt or the pump's screen
 - **Odometer scanning:** reads the mileage from a photo of the dashboard, for
   you to check
 - **Warning-light guide:** what the lights on your dashboard mean
@@ -45,7 +46,7 @@ The app is in English only for now.
   backups are the files you export or share yourself, so make one before you
   change phones or uninstall the app. When you share one, the app you pick does
   the uploading.
-- Receipts and dashboard photos are read on the phone by
+- Receipt, pump and dashboard photos are read on the phone by
   [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s models, which are open
   source and work offline.
 

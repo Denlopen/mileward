@@ -47,7 +47,7 @@ void showQuickLog(BuildContext context, WidgetRef ref, LaunchOrigin button) {
             GroupedTile(
               icon: Icons.local_gas_station_outlined,
               title: 'Fill-up',
-              subtitle: 'Scan a receipt or type it in',
+              subtitle: 'Scan the receipt or pump, or type it in',
               onTap: () => open('/fuel/new'),
             ),
             GroupedTile(

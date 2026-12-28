@@ -259,6 +259,99 @@ void main() {
     await unmount(tester, db);
   });
 
+  const pump = 'RM   39.20\nLitres   15.077\nPRICE PER LITRE\n2.600';
+
+  Future<AppDatabase> scanPump(
+    WidgetTester tester, {
+    double? last,
+    String text = pump,
+  }) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final v = await addHatch(tester, db);
+    if (last != null) {
+      await tester.runAsync(
+        () => db.insertFuelLog(
+          FuelLogsCompanion.insert(
+            vehicleId: v,
+            date: DateTime(2026, 3),
+            odometerKm: 1000,
+            liters: 20,
+            pricePerLiter: last,
+            totalCost: 20 * last,
+          ),
+        ),
+      );
+    }
+    await pumpWithScanner(tester, db, FakeScanner(text));
+    await openNewFillUp(tester);
+    await settle(tester);
+    await scanFromPhotos(tester);
+    await settle(tester);
+    return db;
+  }
+
+  testWidgets('a pump scan asks the price, and takes the last one', (
+    tester,
+  ) async {
+    final db = await scanPump(tester, last: 1.99);
+    expect(find.text('RM 2.60 per litre'), findsOneWidget);
+    await tester.tap(find.text('RM 1.99 per litre'));
+    await settle(tester);
+    expect(fieldText(tester, 'Litres'), '15.077');
+    expect(fieldText(tester, 'Price per litre'), '1.99');
+    expect(fieldText(tester, 'Total paid'), '30.00');
+    final now = DateTime.now();
+    expect(dateShown(tester, 'Date'), DateTime(now.year, now.month, now.day));
+    await unmount(tester, db);
+  });
+
+  testWidgets('the price on the pump keeps the total on it', (tester) async {
+    // 15.08 x 2.60 is 39.21.
+    final db = await scanPump(
+      tester,
+      text: 'RM 39.20\nLitres 15.08\nPRICE PER LITRE\n2.60',
+    );
+    expect(find.text('Same as last time'), findsNothing);
+    await tester.tap(find.text('RM 2.60 per litre'));
+    await settle(tester);
+    expect(fieldText(tester, 'Price per litre'), '2.60');
+    expect(fieldText(tester, 'Total paid'), '39.20');
+    await unmount(tester, db);
+  });
+
+  testWidgets('another price is typed in', (tester) async {
+    final db = await scanPump(tester, last: 1.99);
+    await tester.tap(find.text('Another price'));
+    await settle(tester);
+    expect(fieldText(tester, 'Price per litre'), isEmpty);
+    expect(fieldText(tester, 'Total paid'), isEmpty);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Price per litre'),
+      '2.05',
+    );
+    await tester.pump();
+    expect(fieldText(tester, 'Total paid'), '30.91');
+    await unmount(tester, db);
+  });
+
+  testWidgets('no question when the pump shows the last price', (tester) async {
+    final db = await scanPump(tester, last: 2.6);
+    expect(find.text('Which price did you pay?'), findsNothing);
+    expect(fieldText(tester, 'Total paid'), '39.20');
+    await unmount(tester, db);
+  });
+
+  testWidgets('a pump without readable litres fills nothing', (tester) async {
+    final db = await scanPump(tester, text: 'PRICE PER LITRE\n2.600');
+    expect(fieldText(tester, 'Litres'), isEmpty);
+    expect(fieldText(tester, 'Price per litre'), isEmpty);
+    expect(
+      onForm("Couldn't read the litres on the pump. Type them."),
+      findsOneWidget,
+    );
+    await unmount(tester, db);
+  });
+
   testWidgets('an unreadable photo says so and fills nothing', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await addHatch(tester, db);

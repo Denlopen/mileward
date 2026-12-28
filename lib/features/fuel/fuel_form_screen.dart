@@ -11,9 +11,12 @@ import 'fuel_form_logic.dart';
 import 'odometer_check.dart';
 import 'odometer_field.dart';
 import 'photo_source.dart';
+import 'pump_parser.dart';
 import 'receipt_parser.dart';
 import 'receipt_scanner.dart';
 import '../../widgets/form_group.dart';
+import '../../widgets/glass_sheet.dart';
+import '../../widgets/grouped.dart';
 import '../../theme.dart';
 import '../../design/currency.dart';
 import '../../design/units.dart';
@@ -42,6 +45,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
   /// In litres or gallons, with the price per one of them.
   final _volume = TextEditingController();
   final _price = TextEditingController();
+  final _priceFocus = FocusNode();
   final _total = TextEditingController();
   final _station = TextEditingController();
   final _notes = TextEditingController();
@@ -183,6 +187,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     _odometer.dispose();
     _volume.dispose();
     _price.dispose();
+    _priceFocus.dispose();
     _total.dispose();
     _station.dispose();
     _notes.dispose();
@@ -346,6 +351,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
                       listenable: _price,
                       builder: (context, _) => TextFormField(
                         controller: _price,
+                        focusNode: _priceFocus,
                         decoration: fieldDeco(
                           'Price per ${_units.volumeWord}',
                           suffix: _money.symbol,
@@ -427,8 +433,12 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
 
   bool _scanning = false;
 
-  /// Photo of the receipt -> text on the device -> fields. Only values the
-  /// receipt gave are filled; nothing is saved until the user taps save.
+  /// 24.39 -> "24.39", 30.733 -> "30.733", 20 -> "20.00".
+  static String _fmt(double v) =>
+      v.toStringAsFixed(3).replaceFirst(RegExp(r'(?<=\.\d\d)0$'), '');
+
+  /// Photo of the receipt or pump -> text on the device -> fields. Only values it
+  /// gave are filled; nothing is saved until the user taps save.
   Future<void> _scanReceipt() async {
     final camera = await askPhotoSource(context);
     if (camera == null || !mounted) return;
@@ -445,23 +455,25 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     if (text == null || !mounted) return;
 
     final r = parseFuelReceipt(text, money: _money);
+    if (r.date == null) {
+      if (parsePumpScreen(text, money: _money) case final pump?) {
+        return _fillFromPump(pump, r.station);
+      }
+    }
     final filled = <String>[];
-    // 24.39 -> "24.39", 30.733 -> "30.733", 20 -> "20.00".
-    String fmt(double v) =>
-        v.toStringAsFixed(3).replaceFirst(RegExp(r'(?<=\.\d\d)0$'), '');
     if (r.date != null) {
       final d = r.date!;
       _date = DateUtils.dateOnly(d);
       filled.add('date');
     }
     if (r.liters != null) {
-      _volume.text = fmt(_units.fromLitres(r.liters!));
+      _volume.text = _fmt(_units.fromLitres(r.liters!));
       filled.add('${_units.volumeWord}s');
     }
     if (r.pricePerLiter != null) {
       _price.text = _money.whole
           ? _money.edit(_units.pricePer(r.pricePerLiter!).roundToDouble())
-          : fmt(_units.pricePer(r.pricePerLiter!));
+          : _fmt(_units.pricePer(r.pricePerLiter!));
       filled.add('price');
     }
     if (r.station != null && _station.text.trim().isEmpty) {
@@ -491,6 +503,104 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
     }
   }
 
+  /// The litres from the pump, then the price the owner says they paid: with a
+  /// subsidy it isn't the one on the pump.
+  Future<void> _fillFromPump(PumpScreen pump, String? station) async {
+    final liters = pump.liters;
+    if (liters == null) {
+      _snack("Couldn't read the ${_units.volumeWord}s on the pump. Type them.");
+      return;
+    }
+    setState(() {
+      _volume.text = _fmt(_units.fromLitres(liters));
+      if (_station.text.trim().isEmpty) _station.text = station ?? '';
+      _fromTotal = false;
+      _workOut();
+    });
+
+    final price = pump.pricePerLiter;
+    if (price != null) {
+      final shown = _editPrice(price);
+      final last = _carried;
+      final picked = shown == last
+          ? shown
+          : await _askPrice(shown: shown, last: last);
+      if (!mounted) return;
+      if (picked != null) {
+        setState(() {
+          _price.text = picked;
+          _workOut();
+          // As shown: litres x price can be a sen out.
+          if (picked == shown && pump.total != null) {
+            _paid = pump.total;
+            _total.text = _money.edit(pump.total!);
+          }
+        });
+        if (picked.isEmpty) _priceFocus.requestFocus();
+      }
+    }
+    _snack(
+      pump.workedOut
+          ? "Couldn't read the ${_units.volumeWord}s, so they are worked out "
+                'from the total and price on the pump. Check them.'
+          : 'Filled ${_units.volumeWord}s from the pump. Check the numbers, '
+                'then add the odometer reading.',
+    );
+  }
+
+  /// The price paid as the form shows it, empty to type another, or null when
+  /// closed.
+  Future<String?> _askPrice({required String shown, String? last}) {
+    String text(String price) =>
+        '${_money.symbol} $price per ${_units.volumeWord}';
+    return showGlassSheet<String>(
+      context,
+      builder: (sheet) {
+        final theme = Theme.of(sheet);
+        void pick(String price) => Navigator.of(sheet).pop(price);
+        return GlassSheet(
+          heading: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Which price did you pay?',
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'With a subsidy, the pump can show more than you pay.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+          child: GroupedList(
+            children: [
+              GroupedTile(
+                icon: Icons.local_gas_station_outlined,
+                title: text(shown),
+                subtitle: 'Shown on the pump',
+                onTap: () => pick(shown),
+              ),
+              if (last != null)
+                GroupedTile(
+                  icon: Icons.history,
+                  title: text(last),
+                  subtitle: 'Same as last time',
+                  onTap: () => pick(last),
+                ),
+              GroupedTile(
+                icon: Icons.edit_outlined,
+                title: 'Another price',
+                subtitle: 'Type it in',
+                onTap: () => pick(''),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   void _snack(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -499,7 +609,7 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
   }
 }
 
-/// Scan a receipt: a pastel card at the top of a new fill-up.
+/// Scan a receipt or pump: a pastel card at the top of a new fill-up.
 class _ScanCard extends StatelessWidget {
   const _ScanCard({super.key, required this.scanning, required this.onTap});
 
@@ -513,7 +623,7 @@ class _ScanCard extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: onTap != null,
-      label: scanning ? 'Reading receipt' : 'Scan a receipt',
+      label: scanning ? 'Reading photo' : 'Scan a receipt or pump',
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
@@ -553,7 +663,7 @@ class _ScanCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        scanning ? 'Reading receipt…' : 'Scan a receipt',
+                        scanning ? 'Reading photo…' : 'Scan a receipt or pump',
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),

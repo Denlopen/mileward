@@ -19,7 +19,7 @@ import 'tour.dart';
 /// these too.
 enum TabHint {
   history('Tap a visit to see or change it. Swipe sideways to switch tabs.'),
-  fuel('Tap + then Fill-up to scan a receipt instead of typing it in.'),
+  fuel('Tap + then Fill-up to scan a receipt or pump instead of typing it in.'),
   health(
     'Tyres turn amber, then red, as they age. Tap Front or Rear for details.',
   );
