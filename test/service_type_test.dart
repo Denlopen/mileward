@@ -25,6 +25,23 @@ void main() {
     }
   });
 
+  test('an electric vehicle is not offered engine work', () {
+    const engine = [
+      ServiceVisitType.oilChange,
+      ServiceVisitType.sparkPlug,
+      ServiceVisitType.airFilter,
+      ServiceVisitType.fuelFilter,
+      ServiceVisitType.clutch,
+      ServiceVisitType.valves,
+    ];
+    for (final k in VehicleKind.values) {
+      final electric = k.servicesFor('electric');
+      expect(electric.where(engine.contains), isEmpty, reason: k.label);
+      expect(electric, contains(ServiceVisitType.brakePads));
+      expect(k.servicesFor('hybrid'), k.services);
+    }
+  });
+
   test('a typed name finds the type that is already there', () {
     const own = ['Power steering'];
     expect(typeNamed(' battery ', own), ServiceVisitType.battery);
@@ -141,6 +158,28 @@ void main() {
     await tester.enterText(field, 'POWER steering');
     await tester.pump();
     expect(find.text('Same as last time: 20,000 km'), findsOneWidget);
+    await unmount(tester, db);
+  });
+
+  testWidgets('an electric car hides engine work, but not on an old visit', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.runAsync(
+      () => db.updateVehicle(
+        id,
+        const VehiclesCompanion(fuelType: Value('electric')),
+      ),
+    );
+    final visit = await add(tester, ServiceVisitType.oilChange);
+    await show(tester);
+    expect(chip('Oil change'), findsNothing);
+    expect(chip('Spark plug'), findsNothing);
+    expect(chip('Brake pads'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    await show(tester, logId: visit);
+    expect(tester.widget<ChoiceChip>(chip('Oil change')).selected, isTrue);
     await unmount(tester, db);
   });
 

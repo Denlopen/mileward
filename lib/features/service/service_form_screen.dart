@@ -68,6 +68,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
   String get _type =>
       _other ? typeNamed(_ownName.text, ownTypes(_visits)) : _picked;
   VehicleKind _kind = VehicleKind.car;
+  String? _fuel;
 
   int _carKm = 0;
 
@@ -100,6 +101,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
       db.readings(widget.vehicleId, exceptVisit: widget.logId),
     ).wait;
     _kind = VehicleKind.of(vehicle?.vehicleType);
+    _fuel = vehicle?.fuelType;
     _carKm = vehicle?.odometerKm ?? 0;
     _visits = visits;
     for (final r in others) {
@@ -308,7 +310,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
                   children: [
                     // A type saved earlier stays on offer.
                     for (final t in {
-                      ..._kind.services,
+                      ..._kind.servicesFor(_fuel),
                       ...ownTypes(_visits),
                       _picked,
                     })

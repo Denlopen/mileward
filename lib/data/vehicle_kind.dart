@@ -3,6 +3,17 @@ library;
 
 import 'database.dart';
 
+/// What only a vehicle with an engine needs. A gearbox isn't here: an electric
+/// one has a reduction gear with oil of its own.
+const _engineOnly = {
+  ServiceVisitType.oilChange,
+  ServiceVisitType.sparkPlug,
+  ServiceVisitType.airFilter,
+  ServiceVisitType.fuelFilter,
+  ServiceVisitType.clutch,
+  ServiceVisitType.valves,
+};
+
 enum VehicleKind {
   car(
     label: 'Car',
@@ -135,6 +146,14 @@ enum VehicleKind {
 
   /// The common [ServiceVisitType]s for it, to pick from.
   final List<String> services;
+
+  /// [services] without the engine's own when it runs on electricity.
+  List<String> servicesFor(String? fuel) => fuel != 'electric'
+      ? services
+      : [
+          for (final s in services)
+            if (!_engineOnly.contains(s)) s,
+        ];
 
   /// For the middle of a sentence: "your motorcycle".
   String get noun => label.toLowerCase();
