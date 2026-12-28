@@ -85,4 +85,46 @@ void main() {
     expect(picture!.contains(row.center), isTrue);
     await unmount(tester, db);
   });
+
+  testWidgets('every visit has its date on the left, with or without a '
+      'reading', (tester) async {
+    tester.view.physicalSize = const Size(412, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase(NativeDatabase.memory());
+    final id = await addHatch(tester, db);
+    await tester.runAsync(() async {
+      for (final (type, day, km) in [
+        (ServiceVisitType.oilChange, 20, 45600),
+        (ServiceVisitType.coolant, 5, null),
+      ]) {
+        await db.insertServiceVisit(
+          ServiceVisitsCompanion.insert(
+            vehicleId: id,
+            date: DateTime(2026, 3, day),
+            type: Value(type),
+            odometerKm: Value(km),
+          ),
+        );
+      }
+    });
+    await pumpApp(tester, db);
+    await tester.tap(find.byTooltip('History'));
+    await settle(tester);
+
+    for (final (title, date) in [
+      ('Oil change', '20 Mar'),
+      ('Coolant', '5 Mar'),
+    ]) {
+      final name = tester.getRect(find.text(title).last);
+      final day = tester.getRect(find.text(date));
+      expect(day.right, lessThan(name.left), reason: title);
+      expect((day.top - name.top).abs(), lessThan(6), reason: title);
+    }
+    final name = tester.getRect(find.text('Oil change').last);
+    final reading = tester.getRect(find.text('45,600 km'));
+    expect(reading.left, name.left);
+    expect(reading.top, greaterThanOrEqualTo(name.bottom));
+    await unmount(tester, db);
+  });
 }

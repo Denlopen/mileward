@@ -16,7 +16,7 @@ import 'service_due.dart';
 import 'service_form_logic.dart';
 
 /// History tab: what servicing has cost, then every visit on a timeline
-/// with its odometer reading, newest first, one card per year.
+/// by date, newest first, one card per year.
 class ServiceScreen extends ConsumerWidget {
   const ServiceScreen({super.key});
 
@@ -196,8 +196,8 @@ class ServiceScreen extends ConsumerWidget {
   }
 }
 
-/// One visit: odometer on the left, a dot on the line, then what was done
-/// and what it cost.
+/// One visit: its date on the left, a dot on the line, then what was done,
+/// the odometer reading if there is one, and what it cost.
 class _TimelineRow extends StatelessWidget {
   const _TimelineRow({
     super.key,
@@ -242,27 +242,13 @@ class _TimelineRow extends StatelessWidget {
               width: 58,
               child: Padding(
                 padding: const EdgeInsets.only(top: 14),
-                child: e.odometerKm == null
-                    ? const SizedBox.shrink()
-                    : Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: unitsOf(context).figure(e.odometerKm!),
-                              style: text.labelMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            TextSpan(
-                              text: '\n${unitsOf(context).distanceUnit}',
-                              style: text.labelSmall?.copyWith(
-                                color: colors.secondaryLabel,
-                              ),
-                            ),
-                          ],
-                        ),
-                        textAlign: TextAlign.right,
-                      ),
+                child: Text(
+                  fmtDayMonth.format(e.date),
+                  textAlign: TextAlign.right,
+                  style: text.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
             SizedBox(
@@ -288,10 +274,11 @@ class _TimelineRow extends StatelessWidget {
                         children: [
                           Text(visitTitle(e), style: text.bodyLarge),
                           const SizedBox(height: 2),
-                          Text(
-                            fmtDayMonth.format(e.date),
-                            style: text.bodySmall,
-                          ),
+                          if (e.odometerKm != null)
+                            Text(
+                              unitsOf(context).distance(e.odometerKm!),
+                              style: text.bodySmall,
+                            ),
                           if (counting)
                             Text(
                               'Next ${[if (e.nextDueKm != null) unitsOf(context).distance(e.nextDueKm!), if (e.nextDueDate != null) fmtDate.format(e.nextDueDate!)].join(' or ')}',
