@@ -18,6 +18,15 @@ String serviceVisitTypeLabel(String type) => switch (type) {
   ServiceVisitType.transmission => 'Transmission',
   ServiceVisitType.chain => 'Chain or belt',
   ServiceVisitType.sparkPlug => 'Spark plug',
+  ServiceVisitType.alignment => 'Wheel alignment',
+  ServiceVisitType.airFilter => 'Air filter',
+  ServiceVisitType.cabinFilter => 'Cabin filter',
+  ServiceVisitType.fuelFilter => 'Fuel filter',
+  ServiceVisitType.airCon => 'Air-con',
+  ServiceVisitType.wipers => 'Wipers',
+  ServiceVisitType.suspension => 'Suspension',
+  ServiceVisitType.clutch => 'Clutch',
+  ServiceVisitType.valves => 'Valve clearance',
   ServiceVisitType.inspection => 'Inspection',
   ServiceVisitType.general => 'General',
   _ => type,
@@ -28,6 +37,34 @@ String visitTitle(ServiceVisit v) => switch (v.type) {
   null || ServiceVisitType.general => 'Service',
   final t => serviceVisitTypeLabel(t),
 };
+
+/// [title] for the middle of a sentence. Letters like "ABS" stay as they are.
+String inSentence(String title) =>
+    RegExp(r'^\p{Lu}(?!\p{Lu})', unicode: true).hasMatch(title)
+    ? title[0].toLowerCase() + title.substring(1)
+    : title;
+
+/// The owner's own types among [visits], latest first.
+List<String> ownTypes(Iterable<ServiceVisit> visits) => {
+  for (final v in [...visits]..sort((a, b) => b.date.compareTo(a.date)))
+    if (v.type case final t? when !ServiceVisitType.all.contains(t)) t,
+}.toList();
+
+/// The longest name for a type of the owner's own.
+const kTypeNameMax = 30;
+
+/// The type to store for a [name] the owner typed. One that is already there,
+/// built in or in [own], is used again, so that it keeps a single countdown.
+String typeNamed(String name, Iterable<String> own) {
+  final typed = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final key = typed.toLowerCase();
+  if (key == 'service') return ServiceVisitType.general;
+  for (final t in [...ServiceVisitType.all, ...own]) {
+    if (serviceVisitTypeLabel(t).toLowerCase() == key) return t;
+  }
+  // A capital also keeps it apart from the built-in values.
+  return typed.isEmpty ? typed : typed[0].toUpperCase() + typed.substring(1);
+}
 
 /// What is wrong with a due point, if anything. [km] and [date] are the visit's
 /// own, [nextKm] and [nextDate] when the next one is due.

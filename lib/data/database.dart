@@ -100,6 +100,15 @@ abstract final class ServiceVisitType {
   static const transmission = 'transmission';
   static const chain = 'chain';
   static const sparkPlug = 'sparkPlug';
+  static const alignment = 'alignment';
+  static const airFilter = 'airFilter';
+  static const cabinFilter = 'cabinFilter';
+  static const fuelFilter = 'fuelFilter';
+  static const airCon = 'airCon';
+  static const wipers = 'wipers';
+  static const suspension = 'suspension';
+  static const clutch = 'clutch';
+  static const valves = 'valves';
   static const inspection = 'inspection';
   static const general = 'general';
 
@@ -112,6 +121,15 @@ abstract final class ServiceVisitType {
     transmission,
     chain,
     sparkPlug,
+    alignment,
+    airFilter,
+    cabinFilter,
+    fuelFilter,
+    airCon,
+    wipers,
+    suspension,
+    clutch,
+    valves,
     inspection,
     general,
   ];
@@ -131,7 +149,7 @@ class ServiceVisits extends Table {
   DateTimeColumn get date => dateTime()();
   IntColumn get odometerKm => integer().nullable()();
 
-  /// One of [ServiceVisitType].
+  /// One of [ServiceVisitType], or a name of the owner's own.
   TextColumn get type => text().nullable()();
 
   /// Total cost in local currency, before [discount].

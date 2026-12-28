@@ -138,9 +138,9 @@ List<PlannedReminder> planReminders({
         due,
         daysBefore: kServiceLeadDays,
         '$what due in $kServiceLeadDays days',
-        '$name: ${what.toLowerCase()} due on ${fmtDate.format(due)}.',
+        '$name: ${inSentence(what)} due on ${fmtDate.format(due)}.',
       );
-      add(due, '$what due today', '$name: ${what.toLowerCase()} due today.');
+      add(due, '$what due today', '$name: ${inSentence(what)} due today.');
     }
   }
 

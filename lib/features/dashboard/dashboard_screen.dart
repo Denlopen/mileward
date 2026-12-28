@@ -400,7 +400,7 @@ class _LeadItem extends StatelessWidget {
                     label: action,
                     path:
                         '$add?vehicle=${vehicle.id}'
-                        '${item.kind == DueKind.service ? '&type=${item.visit?.type ?? ''}' : '&renew=1'}',
+                        '${item.kind == DueKind.service ? '&type=${Uri.encodeQueryComponent(item.visit?.type ?? '')}' : '&renew=1'}',
                     style: FilledButton.styleFrom(
                       backgroundColor: accent.withValues(
                         alpha: overdue ? 0.18 : 0.12,

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,7 +35,7 @@ class ServiceFormScreen extends ConsumerStatefulWidget {
   final int vehicleId;
   final int? logId;
 
-  /// The [ServiceVisitType] a new visit starts on.
+  /// The type a new visit starts on.
   final String? type;
 
   /// Shows only when the next one is due, for the visit [logId].
@@ -56,9 +57,16 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
   final _nextKm = TextEditingController();
   DateTime? _nextDate;
   List<ServiceVisit> _visits = const [];
-  late String _type = ServiceVisitType.all.contains(widget.type)
+  late String _picked = widget.type?.isNotEmpty ?? false
       ? widget.type!
       : ServiceVisitType.general;
+
+  /// "Other" is picked: the type is what is typed in [_ownName].
+  bool _other = false;
+  final _ownName = TextEditingController();
+
+  String get _type =>
+      _other ? typeNamed(_ownName.text, ownTypes(_visits)) : _picked;
   VehicleKind _kind = VehicleKind.car;
 
   int _carKm = 0;
@@ -110,7 +118,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
       _odometer.text = km == null ? '' : '${_units.fromKm(km)}';
       _cost.text = _shown(_original!.cost);
       _discount.text = _shown(_original!.discount);
-      _type = _original!.type ?? ServiceVisitType.general;
+      _picked = _original!.type ?? ServiceVisitType.general;
       _notes.text = _original!.notes ?? '';
       final next = _original!.nextDueKm;
       _nextKm.text = next == null ? '' : '${_units.fromKm(next)}';
@@ -154,6 +162,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     _cost.dispose();
     _discount.dispose();
     _notes.dispose();
+    _ownName.dispose();
     _nextKm.dispose();
     super.dispose();
   }
@@ -298,15 +307,44 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
                   runSpacing: 8,
                   children: [
                     // A type saved earlier stays on offer.
-                    for (final t in {..._kind.services, _type})
+                    for (final t in {
+                      ..._kind.services,
+                      ...ownTypes(_visits),
+                      _picked,
+                    })
                       ChoiceChip(
                         label: Text(serviceVisitTypeLabel(t)),
-                        selected: _type == t,
-                        onSelected: (_) => setState(() => _type = t),
+                        selected: !_other && _picked == t,
+                        onSelected: (_) => setState(() {
+                          _picked = t;
+                          _other = false;
+                        }),
                       ),
+                    ChoiceChip(
+                      label: const Text('Other'),
+                      selected: _other,
+                      onSelected: (_) => setState(() => _other = true),
+                    ),
                   ],
                 ),
               ),
+              if (_other)
+                TextFormField(
+                  controller: _ownName,
+                  autofocus: true,
+                  decoration: fieldDeco(
+                    'Your own type',
+                    hint: 'Power steering',
+                    helper: 'Offered again on the next visit',
+                  ),
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(kTypeNameMax),
+                  ],
+                  validator: (raw) =>
+                      (raw ?? '').trim().isEmpty ? 'Enter what was done' : null,
+                ),
             ],
           ),
           _dueGroup(),
@@ -401,7 +439,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     final km = visit.odometerKm;
     final at = km == null ? '' : ' at ${_units.distance(km)}';
     return GlassScaffold(
-      title: 'Next ${visitTitle(visit).toLowerCase()}',
+      title: 'Next ${inSentence(visitTitle(visit))}',
       body: FormBody(
         formKey: _formKey,
         autovalidateMode: _autovalidate,
@@ -415,9 +453,8 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
   }
 
   Widget _dueGroup({String lead = ''}) {
-    final gap = lastGap(_type, _visits, except: widget.logId);
     return ListenableBuilder(
-      listenable: Listenable.merge([_odometer, _nextKm]),
+      listenable: Listenable.merge([_odometer, _nextKm, _ownName]),
       builder: (context, _) => FormGroup(
         header: 'Next one due',
         footer:
@@ -444,7 +481,8 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
           ),
           // Left out when there is nothing to offer: an empty row would
           // still get a divider.
-          if (gap != null) ?_sameAsLast(gap),
+          if (lastGap(_type, _visits, except: widget.logId) case final gap?)
+            ?_sameAsLast(gap),
         ],
       ),
     );

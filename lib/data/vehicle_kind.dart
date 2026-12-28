@@ -12,7 +12,22 @@ enum VehicleKind {
     serviceMonths: kDefaultServiceIntervalMonths,
     roadTax: RoadTaxType.privateVehicle,
     tyreSize: '205/55R16',
-    services: _carServices,
+    services: [
+      ServiceVisitType.oilChange,
+      ServiceVisitType.tyres,
+      ServiceVisitType.alignment,
+      ServiceVisitType.brakePads,
+      ServiceVisitType.battery,
+      ServiceVisitType.airFilter,
+      ServiceVisitType.cabinFilter,
+      ServiceVisitType.coolant,
+      ServiceVisitType.transmission,
+      ServiceVisitType.sparkPlug,
+      ServiceVisitType.airCon,
+      ServiceVisitType.wipers,
+      ServiceVisitType.inspection,
+      ServiceVisitType.general,
+    ],
   ),
   motorcycle(
     label: 'Motorcycle',
@@ -29,7 +44,11 @@ enum VehicleKind {
       ServiceVisitType.chain,
       ServiceVisitType.sparkPlug,
       ServiceVisitType.battery,
+      ServiceVisitType.airFilter,
       ServiceVisitType.coolant,
+      ServiceVisitType.suspension,
+      ServiceVisitType.clutch,
+      ServiceVisitType.valves,
       ServiceVisitType.inspection,
       ServiceVisitType.general,
     ],
@@ -42,7 +61,22 @@ enum VehicleKind {
     serviceMonths: kDefaultServiceIntervalMonths,
     roadTax: RoadTaxType.commercialVehicle,
     tyreSize: '195R15C',
-    services: _carServices,
+    services: [
+      ServiceVisitType.oilChange,
+      ServiceVisitType.tyres,
+      ServiceVisitType.alignment,
+      ServiceVisitType.brakePads,
+      ServiceVisitType.battery,
+      ServiceVisitType.airFilter,
+      ServiceVisitType.coolant,
+      ServiceVisitType.transmission,
+      ServiceVisitType.sparkPlug,
+      ServiceVisitType.suspension,
+      ServiceVisitType.airCon,
+      ServiceVisitType.wipers,
+      ServiceVisitType.inspection,
+      ServiceVisitType.general,
+    ],
   ),
   pickup(
     label: 'Pickup',
@@ -52,7 +86,22 @@ enum VehicleKind {
     serviceMonths: kDefaultServiceIntervalMonths,
     roadTax: RoadTaxType.privateVehicle,
     tyreSize: '265/60R18',
-    services: _carServices,
+    services: [
+      ServiceVisitType.oilChange,
+      ServiceVisitType.tyres,
+      ServiceVisitType.alignment,
+      ServiceVisitType.brakePads,
+      ServiceVisitType.battery,
+      ServiceVisitType.airFilter,
+      ServiceVisitType.fuelFilter,
+      ServiceVisitType.coolant,
+      ServiceVisitType.transmission,
+      ServiceVisitType.suspension,
+      ServiceVisitType.airCon,
+      ServiceVisitType.wipers,
+      ServiceVisitType.inspection,
+      ServiceVisitType.general,
+    ],
   );
 
   const VehicleKind({
@@ -84,7 +133,7 @@ enum VehicleKind {
   /// A usual tyre size, as a hint in the form.
   final String tyreSize;
 
-  /// The [ServiceVisitType]s that apply to it.
+  /// The common [ServiceVisitType]s for it, to pick from.
   final List<String> services;
 
   /// For the middle of a sentence: "your motorcycle".
@@ -99,14 +148,3 @@ enum VehicleKind {
   static VehicleKind of(String? type) =>
       values.asNameMap()[type] ?? VehicleKind.car;
 }
-
-const _carServices = [
-  ServiceVisitType.oilChange,
-  ServiceVisitType.tyres,
-  ServiceVisitType.brakePads,
-  ServiceVisitType.battery,
-  ServiceVisitType.coolant,
-  ServiceVisitType.transmission,
-  ServiceVisitType.inspection,
-  ServiceVisitType.general,
-];
