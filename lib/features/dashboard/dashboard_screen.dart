@@ -27,6 +27,7 @@ import 'glance_logic.dart';
 import '../service/service_due.dart';
 import '../service/set_due_sheet.dart';
 import '../health/tyre_glance.dart';
+import '../health/warranty_form_screen.dart' show warrantyTypeLabel;
 
 final _dayMonth = DateFormat('EEE d MMM');
 
@@ -95,8 +96,8 @@ class _Home extends ConsumerWidget {
           const SizedBox(height: 12),
           _AlertStrip(
             title: isPast(w.expiryDate, now)
-                ? '${w.description ?? 'Warranty'} warranty ended'
-                : '${w.description ?? 'Warranty'} warranty ends soon',
+                ? '${w.description ?? warrantyTypeLabel(w.warrantyType)} warranty ended'
+                : '${w.description ?? warrantyTypeLabel(w.warrantyType)} warranty ends soon',
             detail: [?w.provider, fmtDate.format(w.expiryDate)].join(' · '),
             caution: !isPast(w.expiryDate, now),
             onTap: () => context.push('/warranty/${w.id}/edit?vehicle=${v.id}'),
@@ -542,7 +543,9 @@ class _TyreCard extends StatelessWidget {
       onTap: () => context.push('/tyres?vehicle=$vehicleId'),
       semanticLabel: fitted.isEmpty
           ? 'Tyres: none tracked yet'
-          : 'Tyres: $attention need${attention == 1 ? '' : 's'} attention',
+          : attention == 0
+          ? 'Tyres: none need attention'
+          : 'Tyres: $attention need${attention == 1 ? 's' : ''} attention',
       child: TyreGlance(kind: kind, tyres: tyres, now: now),
     );
   }
