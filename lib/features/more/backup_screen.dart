@@ -65,8 +65,17 @@ class SystemBackupFiles implements BackupFiles {
   Future<Uint8List?> open() async {
     // Any type: a backup copied around may lose its JSON mime type. The
     // content is checked before anything is restored.
-    final file = await FilePicker.pickFile(dialogTitle: 'Open backup');
-    return file?.readAsBytes();
+    try {
+      final file = await FilePicker.pickFile(dialogTitle: 'Open backup');
+      return await file?.readAsBytes();
+    } finally {
+      // The picker leaves its own copy of the backup in the app's cache.
+      try {
+        await FilePicker.clearTemporaryFiles();
+      } catch (e) {
+        debugPrint('Backup copy: $e');
+      }
+    }
   }
 }
 
