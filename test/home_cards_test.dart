@@ -281,4 +281,27 @@ void main() {
       expect(find.byType(PageAction), findsNothing);
     },
   );
+
+  home(
+    'a warranty the owner already calls one is not named twice',
+    (t, v) async {
+      expect(find.text('Extended warranty ends soon'), findsOneWidget);
+      expect(find.text('Gearbox warranty ends soon'), findsOneWidget);
+      expect(find.text('Parts warranty ends soon'), findsOneWidget);
+    },
+    before: (db, v) async {
+      final now = DateTime.now();
+      for (final what in ['Extended warranty', 'Gearbox', null]) {
+        await db.insertWarranty(
+          WarrantiesCompanion.insert(
+            vehicleId: v,
+            warrantyType: WarrantyType.parts,
+            description: Value(what),
+            startDate: DateTime(now.year - 1, now.month, now.day),
+            expiryDate: DateTime(now.year, now.month, now.day + 5),
+          ),
+        );
+      }
+    },
+  );
 }

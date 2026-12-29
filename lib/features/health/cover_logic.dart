@@ -1,5 +1,6 @@
-/// Pure rules for insurance and road tax: which record is current, days
-/// left, how far through its term, and the dates of a renewal.
+/// Pure rules for insurance, road tax and warranties: which record is
+/// current, days left, how far through its term, the dates of a renewal and
+/// what a warranty is called.
 library;
 
 import '../../data/database.dart';
@@ -32,6 +33,33 @@ DateTime? sameTerm(DateTime expiry, Iterable<DateTime> others) {
     if (daysUntil(o, expiry).abs() <= 30) return o;
   }
   return null;
+}
+
+/// Display label for a [WarrantyType] value.
+String warrantyTypeLabel(String t) {
+  switch (t) {
+    case WarrantyType.manufacturer:
+      return 'Manufacturer';
+    case WarrantyType.parts:
+      return 'Parts';
+    case WarrantyType.tyre:
+      return 'Tyre';
+    case WarrantyType.battery:
+      return 'Battery';
+    case WarrantyType.extended:
+      return 'Extended';
+    default:
+      return t;
+  }
+}
+
+/// What to call [w] in a title: "Gearbox warranty". The owner may have
+/// written "warranty" already, so it isn't said twice.
+String warrantyName(Warranty w) {
+  final what = w.description ?? warrantyTypeLabel(w.warrantyType);
+  return RegExp(r'\bwarranty\b', caseSensitive: false).hasMatch(what)
+      ? what
+      : '$what warranty';
 }
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);

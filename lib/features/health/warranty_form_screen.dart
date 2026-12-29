@@ -8,6 +8,7 @@ import '../../data/providers.dart';
 import '../../widgets/bento.dart';
 import '../../widgets/delete_section.dart';
 import '../../widgets/form_group.dart';
+import 'cover_logic.dart';
 
 /// Add a warranty ([warrantyId] null) or edit an existing one.
 class WarrantyFormScreen extends ConsumerStatefulWidget {
@@ -234,24 +235,6 @@ class _WarrantyFormScreenState extends ConsumerState<WarrantyFormScreen> {
         ],
       ),
     );
-  }
-}
-
-/// Display label for a [WarrantyType] value.
-String warrantyTypeLabel(String t) {
-  switch (t) {
-    case WarrantyType.manufacturer:
-      return 'Manufacturer';
-    case WarrantyType.parts:
-      return 'Parts';
-    case WarrantyType.tyre:
-      return 'Tyre';
-    case WarrantyType.battery:
-      return 'Battery';
-    case WarrantyType.extended:
-      return 'Extended';
-    default:
-      return t;
   }
 }
 
