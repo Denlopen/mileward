@@ -607,6 +607,14 @@ class GlassScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = this.title;
+    // Gesture navigation keeps the screen's side edges for itself, and its
+    // handle is thin. Some phones report side edges with the buttons too.
+    final buttons =
+        MediaQuery.systemGestureInsetsOf(context).left == 0 ||
+        MediaQuery.viewPaddingOf(context).bottom >= 40;
+    // A page opened straight from a notification has no tabs under it.
+    final onTabs =
+        SharedWash.of(context) && !(ModalRoute.canPopOf(context) ?? false);
     final page = Scaffold(
       backgroundColor: Colors.transparent,
       appBar: title == null
@@ -620,13 +628,13 @@ class GlassScaffold extends StatelessWidget {
               // clock white.
               systemOverlayStyle: systemBars(Theme.of(context).brightness),
             ),
-      body: body,
+      // The page ends above the phone's buttons, so none of its own can lie
+      // under them, wherever it is scrolled to.
+      body: buttons && !onTabs
+          ? SafeArea(top: false, left: false, right: false, child: body)
+          : body,
     );
-    // A page opened straight from a notification has no tabs under it.
-    final onShared = SharedWash.of(context);
-    if (onShared && !(ModalRoute.canPopOf(context) ?? false)) return page;
-    // Only gesture navigation keeps the screen's edges for itself.
-    final buttons = MediaQuery.systemGestureInsetsOf(context).left == 0;
+    if (onTabs) return page;
     return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
       child: Stack(
@@ -654,7 +662,7 @@ class _ClearButtons extends StatelessWidget {
     return ShaderMask(
       blendMode: BlendMode.dstIn,
       shaderCallback: (rect) {
-        final end = bar == 0 ? rect.bottom + 16 : rect.bottom - bar + 8;
+        final end = bar == 0 ? rect.bottom + 16 : rect.bottom - bar;
         return LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,

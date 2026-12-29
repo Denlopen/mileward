@@ -160,6 +160,12 @@ void main() {
       left: 30,
       right: 30,
     );
+    // Side edges alone don't tell: some phones report them with buttons too.
+    await tester.pump();
+    expect(find.byType(ShaderMask), findsOneWidget);
+
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
     await tester.pump();
     expect(find.byType(ShaderMask), findsNothing);
   });
@@ -195,6 +201,32 @@ void main() {
     expect(
       tester.getBottomLeft(find.byType(SaveButton)).dy,
       lessThanOrEqualTo(800 - 48 - 16),
+    );
+  });
+
+  testWidgets('no part of a page lies under the three buttons, unscrolled', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(const Color(0xFF3F6B96), Brightness.light),
+        home: GlassScaffold(
+          title: 'Page',
+          body: FormBody(
+            formKey: GlobalKey<FormState>(),
+            children: const [SizedBox(height: 1200)],
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.getBottomLeft(find.byType(SingleChildScrollView)).dy,
+      800 - 48,
     );
   });
 }
