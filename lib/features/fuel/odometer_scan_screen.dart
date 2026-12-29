@@ -312,7 +312,12 @@ class _OdometerScanScreenState extends State<OdometerScanScreen> {
     return GlassScaffold(
       title: 'Scan the odometer',
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          4,
+          20,
+          32 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

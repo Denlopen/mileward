@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mileward/theme.dart';
 import 'package:mileward/widgets/bento.dart';
+import 'package:mileward/widgets/form_group.dart';
 import 'package:mileward/widgets/glass_sheet.dart';
 import 'package:mileward/widgets/grouped.dart';
 import 'package:mileward/widgets/quiet_tab_bar.dart';
@@ -130,9 +131,70 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(SystemChrome.latestStyle?.statusBarIconBrightness, icons);
+      final bars = SystemChrome.latestStyle;
+      expect(bars?.statusBarIconBrightness, icons);
+      // With three-button navigation, the page runs on behind the buttons.
+      expect(bars?.systemNavigationBarIconBrightness, icons);
+      expect(bars?.systemNavigationBarContrastEnforced, isFalse);
       // Opened with no tabs under it, a page still has its wash.
       expect(find.byType(TintGlow), findsOneWidget);
     });
   }
+
+  testWidgets('a page fades out above the three buttons, not the handle', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(const Color(0xFF3F6B96), Brightness.light),
+        home: const GlassScaffold(title: 'Page', body: SizedBox()),
+      ),
+    );
+    expect(find.byType(ShaderMask), findsOneWidget);
+
+    tester.view.systemGestureInsets = const FakeViewPadding(
+      left: 30,
+      right: 30,
+    );
+    await tester.pump();
+    expect(find.byType(ShaderMask), findsNothing);
+  });
+
+  testWidgets('a form scrolls its save button clear of the three buttons', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(const Color(0xFF3F6B96), Brightness.light),
+        home: GlassScaffold(
+          title: 'Page',
+          body: FormBody(
+            formKey: GlobalKey<FormState>(),
+            children: [
+              const SizedBox(height: 1200),
+              SaveButton(label: 'Save', saving: false, onPressed: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomLeft(find.byType(SaveButton)).dy,
+      lessThanOrEqualTo(800 - 48 - 16),
+    );
+  });
 }

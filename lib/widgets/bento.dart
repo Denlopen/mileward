@@ -572,6 +572,24 @@ class _GlowPainter extends CustomPainter {
       old.color != color || old.strength != strength;
 }
 
+/// The phone's own bars: clear, so the page runs on behind them, with icons
+/// that show up on it.
+SystemUiOverlayStyle systemBars(Brightness brightness) {
+  final icons = brightness == Brightness.light
+      ? Brightness.dark
+      : Brightness.light;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: brightness,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: icons,
+    // Otherwise Android lays a pale strip behind the Back, Home and Recents
+    // buttons.
+    systemNavigationBarContrastEnforced: false,
+  );
+}
+
 /// The ground every page stands on: the car's colour, with a see-through
 /// Scaffold over it. The tabs share one wash, drawn by the shell, so it holds
 /// still and only their cards move when swiping between them; anything opened
@@ -589,7 +607,6 @@ class GlassScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = this.title;
-    final light = Theme.of(context).brightness == Brightness.light;
     final page = Scaffold(
       backgroundColor: Colors.transparent,
       appBar: title == null
@@ -601,22 +618,50 @@ class GlassScaffold extends StatelessWidget {
               backgroundColor: Colors.transparent,
               // Left alone it reads a clear bar as black and turns the
               // clock white.
-              systemOverlayStyle: SystemUiOverlayStyle(
-                statusBarColor: Colors.transparent,
-                statusBarIconBrightness: light
-                    ? Brightness.dark
-                    : Brightness.light,
-                statusBarBrightness: light ? Brightness.light : Brightness.dark,
-              ),
+              systemOverlayStyle: systemBars(Theme.of(context).brightness),
             ),
       body: body,
     );
     // A page opened straight from a notification has no tabs under it.
     final onShared = SharedWash.of(context);
     if (onShared && !(ModalRoute.canPopOf(context) ?? false)) return page;
+    // Only gesture navigation keeps the screen's edges for itself.
+    final buttons = MediaQuery.systemGestureInsetsOf(context).left == 0;
     return ColoredBox(
       color: Theme.of(context).colorScheme.surface,
-      child: Stack(fit: StackFit.expand, children: [const TintGlow(), page]),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const TintGlow(),
+          if (buttons) _ClearButtons(child: page) else page,
+        ],
+      ),
+    );
+  }
+}
+
+/// Fades a page out above the phone's Back, Home and Recents buttons, so its
+/// text never runs through them. The tabs fade out under their own bar.
+class _ClearButtons extends StatelessWidget {
+  const _ClearButtons({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // Nothing while the keyboard covers them.
+    final bar = MediaQuery.paddingOf(context).bottom;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) {
+        final end = bar == 0 ? rect.bottom + 16 : rect.bottom - bar + 8;
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [Colors.black, Colors.transparent],
+        ).createShader(Rect.fromLTRB(rect.left, end - 16, rect.right, end));
+      },
+      child: child,
     );
   }
 }

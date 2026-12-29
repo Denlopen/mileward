@@ -24,7 +24,10 @@ class SettingsScreen extends StatelessWidget {
         builder: (context, physics, controller) => ListView(
           controller: controller,
           physics: physics,
-          padding: const EdgeInsets.only(top: 12, bottom: 32),
+          padding: EdgeInsets.only(
+            top: 12,
+            bottom: 32 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             Center(
               child: Column(

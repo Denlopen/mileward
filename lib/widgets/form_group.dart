@@ -335,7 +335,12 @@ class _FormBodyState extends State<FormBody> {
       builder: (context, physics, controller) => SingleChildScrollView(
         controller: controller,
         physics: physics,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          32 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: widget.children,

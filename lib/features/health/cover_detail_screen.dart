@@ -437,7 +437,12 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        8,
+        20,
+        32 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         BentoCard(
           onTap: () => context.push(addRoute),

@@ -3,7 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart'
     show LicenseEntryWithLineBreaks, LicenseRegistry, kReleaseMode;
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +18,7 @@ import 'features/reminders/reminder_scheduler.dart';
 import 'features/setup/welcome_view.dart' show welcomeSkippedProvider;
 import 'router.dart';
 import 'theme.dart';
+import 'widgets/bento.dart' show systemBars;
 import 'widgets/money.dart';
 
 const _demo = bool.fromEnvironment('MILEWARD_DEMO');
@@ -111,6 +112,10 @@ class _MilewardAppState extends ConsumerState<MilewardApp> {
           theme: buildTheme(seed, Brightness.light),
           darkTheme: buildTheme(seed, Brightness.dark),
           routerConfig: _router,
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: systemBars(Theme.of(context).brightness),
+            child: child!,
+          ),
         ),
       ),
     );

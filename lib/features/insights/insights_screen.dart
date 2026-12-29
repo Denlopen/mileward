@@ -130,7 +130,12 @@ class _InsightsBody extends StatelessWidget {
       builder: (context, physics, controller) => ListView(
         controller: controller,
         physics: physics,
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          32 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           _CareCard(care: care),
           const SizedBox(height: 16),
