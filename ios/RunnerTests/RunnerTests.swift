@@ -4,6 +4,36 @@ import UIKit
 
 @testable import Runner
 
+struct PhoneOnlyTests {
+  private func isKept(_ path: String) throws -> Bool {
+    // A new URL each time: a URL remembers the values it has read.
+    try URL(fileURLWithPath: path).resourceValues(forKeys: [.isExcludedFromBackupKey])
+      .isExcludedFromBackup == true
+  }
+
+  @Test func keepsAFolderAndItsFilesOutOfBackups() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID())")
+    let logbook = folder.appendingPathComponent("mileward.sqlite")
+    PhoneOnly.keep([folder])
+    #expect(try isKept(folder.path))
+
+    // The logbook is made after the first launch has marked the folder.
+    try Data([1]).write(to: logbook)
+    #expect(try !isKept(logbook.path))
+    PhoneOnly.keep([folder])
+    #expect(try isKept(logbook.path))
+    #expect(try Data(contentsOf: logbook) == Data([1]))
+  }
+
+  /// The app has started by the time its tests run.
+  @Test func theAppMarksItsOwnFolders() throws {
+    for place in [FileManager.SearchPathDirectory.documentDirectory, .applicationSupportDirectory] {
+      let folder = try #require(FileManager.default.urls(for: place, in: .userDomainMask).first)
+      #expect(try isKept(folder.path))
+    }
+  }
+}
+
 struct TextReaderTests {
   private let size = CGSize(width: 1200, height: 1600)
 

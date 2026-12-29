@@ -2,6 +2,27 @@ import Flutter
 import UIKit
 import UserNotifications
 
+/// Keeps the logbook and settings out of iCloud and computer backups, as
+/// allowBackup="false" does on Android. Mileward's own backup file is the way
+/// to move them.
+enum PhoneOnly {
+  static func keep(
+    _ folders: [URL] = [FileManager.SearchPathDirectory.documentDirectory, .applicationSupportDirectory]
+      .flatMap { FileManager.default.urls(for: $0, in: .userDomainMask) }
+  ) {
+    let files = FileManager.default
+    var mark = URLResourceValues()
+    mark.isExcludedFromBackup = true
+    for folder in folders {
+      try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+      let inside = (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+      for var url in [folder] + inside {
+        try? url.setResourceValues(mark)
+      }
+    }
+  }
+}
+
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   /// Reads off the main thread, one photo at a time.
@@ -13,6 +34,11 @@ import UserNotifications
   ) -> Bool {
     // So a reminder also shows while the app is open.
     UNUserNotificationCenter.current().delegate = self
+    PhoneOnly.keep()
+    // Again when leaving the app: the logbook may be new, and iOS can drop the mark.
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+    ) { _ in PhoneOnly.keep() }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

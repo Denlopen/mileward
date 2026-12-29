@@ -42,8 +42,9 @@ The app is in English only for now.
 
 - The Android app doesn't ask for internet permission, so it can't send your
   records anywhere.
-- Android's automatic backup to your Google account is turned off. The only
-  backups are the files you export or share yourself, so make one before you
+- Android's automatic backup to your Google account is turned off, and on an
+  iPhone the logbook is marked to stay out of iCloud and computer backups. The
+  only backups are the files you export or share yourself, so make one before you
   change phones or uninstall the app. When you share one, the app you pick does
   the uploading.
 - Receipt, pump and dashboard photos are read on the phone by
