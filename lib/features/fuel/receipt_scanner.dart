@@ -30,7 +30,7 @@ class PhotoReceiptScanner implements ReceiptScanner {
   }
 }
 
-/// DashboardReader.kt.
+/// DashboardReader.kt, and TextReader.swift on an iPhone.
 const _reader = MethodChannel('mileward/text');
 
 /// The text in the photo at [path], one printed row to a line.

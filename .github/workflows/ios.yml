@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       simulator:
-        description: Also open the app on an iPhone simulator and take a screenshot
+        description: Also run the Swift tests and open the app on an iPhone simulator
         type: boolean
         default: false
 
@@ -47,11 +47,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Open on a simulator
+      - name: Test and open on a simulator
         if: inputs.simulator
         run: |
           flutter build ios --simulator --debug
           id=$(xcrun simctl list devices available | grep iPhone | grep -oE '[0-9A-F-]{36}' | head -1)
+          # Before booting: the tests shut the simulator down when they finish.
+          xcodebuild test -quiet -workspace ios/Runner.xcworkspace -scheme Runner \
+            -destination "id=$id" -only-testing:RunnerTests CODE_SIGNING_ALLOWED=NO
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id"
           xcrun simctl install "$id" build/ios/iphonesimulator/Runner.app

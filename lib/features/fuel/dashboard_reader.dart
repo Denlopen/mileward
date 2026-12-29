@@ -7,7 +7,7 @@ import 'package:flutter/services.dart' show MethodChannel;
 /// 1; a wrong number can still score high.
 typedef DashboardText = ({String text, double sure, Rect place});
 
-/// DashboardReader.kt.
+/// DashboardReader.kt, and TextReader.swift on an iPhone.
 const _reader = MethodChannel('mileward/dashboard');
 
 /// All the text found in the dashboard photo at [path], read on the phone.
