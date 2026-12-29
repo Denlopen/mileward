@@ -45,7 +45,7 @@ void main() {
   if (_demo && !kReleaseMode) {
     seedDemoData(container.read(databaseProvider));
   }
-  if (Platform.isAndroid) {
+  if (Platform.isAndroid || Platform.isIOS) {
     // Fire and forget: reminders must never block or crash startup.
     ReminderScheduler(
       container.read(databaseProvider),

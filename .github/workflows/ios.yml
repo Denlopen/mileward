@@ -50,7 +50,8 @@ jobs:
       - name: Test and open on a simulator
         if: inputs.simulator
         run: |
-          flutter build ios --simulator --debug
+          # Demo cars have dates coming up, so the app also asks to notify.
+          flutter build ios --simulator --debug --dart-define=MILEWARD_DEMO=true
           id=$(xcrun simctl list devices available | grep iPhone | grep -oE '[0-9A-F-]{36}' | head -1)
           # Before booting: the tests shut the simulator down when they finish.
           xcodebuild test -quiet -workspace ios/Runner.xcworkspace -scheme Runner \

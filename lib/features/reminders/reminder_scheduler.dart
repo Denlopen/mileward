@@ -1,6 +1,7 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -62,33 +63,47 @@ class ReminderScheduler {
   }
 }
 
-bool _asked = false;
+Future<void>? _asking;
 
-/// Asks Android to allow notifications, once per run however many places
-/// call it, so setup and the scheduler never ask twice.
-Future<void> askToNotify() async {
-  if (_asked || !Platform.isAndroid) return;
-  _asked = true;
-  await FlutterLocalNotificationsPlugin()
-      .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >()
-      ?.requestNotificationsPermission();
+/// Asks the phone to allow notifications, once per run however many places
+/// call it, so setup and the scheduler never ask twice. Everyone who calls
+/// waits for the same answer: an iPhone drops reminders scheduled before it.
+Future<void> askToNotify() => _asking ??= _ask().onError((Object e, st) {
+  _asking = null; // Nothing was answered, so a later call may ask again.
+  Error.throwWithStackTrace(e, st);
+});
+
+Future<void> _ask() async {
+  final plugin = FlutterLocalNotificationsPlugin();
+  if (defaultTargetPlatform == TargetPlatform.iOS) {
+    await plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >()
+        ?.requestPermissions(alert: true, sound: true);
+  } else {
+    await plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.requestNotificationsPermission();
+  }
 }
 
 final askToNotifyProvider = Provider<Future<void> Function()>(
   (ref) => askToNotify,
 );
 
-/// Schedules reminders as Android notifications, entirely on the device.
+/// Schedules reminders as system notifications, entirely on the device.
 class LocalNotificationSink implements ReminderSink {
   LocalNotificationSink([FlutterLocalNotificationsPlugin? plugin])
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
+  int _latest = 0;
 
-  /// Android allows a few hundred pending alarms per app; stay well below.
+  /// The most an iPhone keeps per app. Android allows a few hundred.
   static const maxScheduled = 64;
 
   static const _details = NotificationDetails(
@@ -101,17 +116,26 @@ class LocalNotificationSink implements ReminderSink {
 
   @override
   Future<void> replaceAll(List<PlannedReminder> reminders) async {
+    final call = ++_latest;
     if (!_initialized) {
       await _plugin.initialize(
         settings: const InitializationSettings(
           // Android keeps only its outline, so not the launcher icon.
           android: AndroidInitializationSettings('@drawable/ic_stat_gauge'),
+          // Not at launch: askToNotify asks when there is a reason to.
+          iOS: IOSInitializationSettings(
+            requestAlertPermission: false,
+            requestSoundPermission: false,
+            requestBadgePermission: false,
+          ),
         ),
       );
       _initialized = true;
     }
     // Ask only once there is something to remind about.
     if (reminders.isNotEmpty) await askToNotify();
+    // A newer plan came in while the question was on screen.
+    if (call != _latest) return;
 
     await _plugin.cancelAll();
     var id = 0;
