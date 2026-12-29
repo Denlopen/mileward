@@ -21,7 +21,8 @@ No account, no cloud, no tracking.
 - **Fuel:** fill-ups, cost per km or mile, and efficiency
 - **Service history:** visits, costs, discounts and when each service is next due, as you set it
 - **Health:** tyres by wheel position, battery, warranties, insurance and road tax
-- **Reminders:** notifications before a service or renewal is due
+- **Reminders:** notifications before a service or renewal is due,
+  or a warranty ends
 - **Renew together:** log insurance and road tax in one form when they end on
   the same day
 - **Insights:** spending by category, cost of ownership and a care score

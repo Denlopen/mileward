@@ -40,6 +40,8 @@ class ReminderScheduler {
       vehicles: vehicles,
       insurances: await db.select(db.insurances).get(),
       roadTaxes: await db.select(db.roadTaxes).get(),
+      warranties: await db.select(db.warranties).get(),
+      batteries: await db.select(db.batteries).get(),
       serviceVisits: await db.select(db.serviceVisits).get(),
       now: _clock(),
     );
@@ -110,7 +112,7 @@ class LocalNotificationSink implements ReminderSink {
     android: AndroidNotificationDetails(
       'reminders',
       'Reminders',
-      channelDescription: 'Insurance, road tax and service reminders',
+      channelDescription: 'Insurance, road tax, warranty and service reminders',
     ),
   );
 

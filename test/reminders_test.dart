@@ -146,6 +146,100 @@ void main() {
     expect(r[1].body, 'Acme Hatch (ABC 1234): coolant due today.');
   });
 
+  Future<void> warranty(
+    DateTime expiry, {
+    String type = WarrantyType.manufacturer,
+    String status = WarrantyStatus.active,
+    String? description,
+    String? provider,
+  }) => db.insertWarranty(
+    WarrantiesCompanion.insert(
+      vehicleId: hatch,
+      warrantyType: type,
+      startDate: DateTime(expiry.year - 1, expiry.month, expiry.day),
+      expiryDate: expiry,
+      status: Value(status),
+      description: Value(description),
+      provider: Value(provider),
+    ),
+  );
+
+  Future<int> battery(DateTime? warrantyEnds, {DateTime? removed}) =>
+      db.insertBattery(
+        BatteriesCompanion.insert(
+          vehicleId: hatch,
+          brand: 'Brand A',
+          installedDate: DateTime(2025, 1, 14),
+          warrantyExpiry: Value(warrantyEnds),
+          removalDate: Value(removed),
+        ),
+      );
+
+  test('warranty: 30 days before and on the day, at 9:00', () async {
+    await warranty(
+      DateTime(2027, 1, 14),
+      description: 'Gearbox',
+      provider: 'Dealer A',
+    );
+    expect((await plan()).map((e) => (e.at, e.title, e.body)), [
+      (
+        DateTime(2026, 12, 15, 9),
+        'Gearbox warranty ends in 30 days',
+        'Acme Hatch (ABC 1234): the gearbox warranty from Dealer A ends on '
+            '14 Jan 2027. Get any faults checked before then.',
+      ),
+      (
+        DateTime(2027, 1, 14, 9),
+        'Gearbox warranty ends today',
+        'Acme Hatch (ABC 1234): today is the last day of the gearbox warranty '
+            'from Dealer A.',
+      ),
+    ]);
+  });
+
+  test('every active warranty counts, not only the latest', () async {
+    await warranty(DateTime(2027, 1, 14));
+    await warranty(DateTime(2027, 6, 1), type: WarrantyType.parts);
+    await warranty(DateTime(2027, 2, 1), status: WarrantyStatus.claimed);
+    await warranty(DateTime(2027, 3, 1), status: WarrantyStatus.expired);
+    expect((await plan()).map((e) => e.title), [
+      'Manufacturer warranty ends in 30 days',
+      'Manufacturer warranty ends today',
+      'Parts warranty ends in 30 days',
+      'Parts warranty ends today',
+    ]);
+  });
+
+  test('the fitted battery has reminders, one taken out has none', () async {
+    await battery(DateTime(2027, 2, 1), removed: DateTime(2026, 11, 1));
+    await battery(null);
+    expect(await plan(), isEmpty);
+    await battery(DateTime(2027, 1, 14));
+    expect((await plan()).map((e) => (e.at, e.title)), [
+      (DateTime(2026, 12, 15, 9), 'Battery warranty ends in 30 days'),
+      (DateTime(2027, 1, 14, 9), 'Battery warranty ends today'),
+    ]);
+  });
+
+  test('a battery warranty logged both ways reminds once', () async {
+    await battery(DateTime(2027, 1, 14));
+    await warranty(DateTime(2027, 1, 14), type: WarrantyType.battery);
+    expect(await plan(), hasLength(2));
+    // A day apart they are not the same warranty.
+    await warranty(DateTime(2027, 1, 15), type: WarrantyType.battery);
+    expect(await plan(), hasLength(4));
+  });
+
+  test('a claimed battery warranty ends its reminders both ways', () async {
+    await battery(DateTime(2027, 1, 14));
+    await warranty(
+      DateTime(2027, 1, 14),
+      type: WarrantyType.battery,
+      status: WarrantyStatus.claimed,
+    );
+    expect(await plan(), isEmpty);
+  });
+
   test('a nickname names the vehicle', () async {
     await db.updateVehicle(
       hatch,

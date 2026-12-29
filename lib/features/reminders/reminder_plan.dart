@@ -4,6 +4,8 @@
 ///   expiry and on the expiry day. Older policies are assumed renewed.
 /// - Road tax: the latest record per vehicle, same timing. Ending on the same
 ///   day as the insurance, the two share their reminders.
+/// - Warranties: every active one, and the fitted battery's own, same timing.
+///   A battery warranty logged both ways for the same day counts once.
 /// - Service: each one with a due date, 7 days before and on the day.
 ///   (Km-based due points can't be timed: the app doesn't know when the
 ///   odometer will get there.)
@@ -65,7 +67,8 @@ List<PlannedReminder> planReminders({
   required List<Vehicle> vehicles,
   required List<Insurance> insurances,
   required List<RoadTax> roadTaxes,
-
+  required List<Warranty> warranties,
+  required List<Battery> batteries,
   required List<ServiceVisit> serviceVisits,
   required DateTime now,
 }) {
@@ -93,6 +96,19 @@ List<PlannedReminder> planReminders({
       '$name: $detail $verb on ${fmtDate.format(expires)}.',
     );
     add(expires, '$what $verb today', '$name: renew $detail today.');
+  }
+
+  void warrantyEnds(Vehicle v, String what, DateTime ends, {String? from}) {
+    final name = vehicleLabel(v);
+    final it = 'the ${inSentence(what)}${from == null ? '' : ' from $from'}';
+    add(
+      ends,
+      daysBefore: kExpiryLeadDays,
+      '$what ends in $kExpiryLeadDays days',
+      '$name: $it ends on ${fmtDate.format(ends)}. '
+          'Get any faults checked before then.',
+    );
+    add(ends, '$what ends today', '$name: today is the last day of $it.');
   }
 
   final insurance = _latestPerVehicle(
@@ -126,6 +142,26 @@ List<PlannedReminder> planReminders({
     }
     if (r != null && !together) {
       expiry(v, 'Road tax', r.expiryDate, 'the road tax');
+    }
+
+    // Unlike a policy, a newer warranty doesn't replace an older one: they
+    // cover different things.
+    final covers = warranties.where((w) => w.vehicleId == v.id);
+    for (final w in covers) {
+      if (w.status != WarrantyStatus.active) continue;
+      warrantyEnds(v, warrantyName(w), w.expiryDate, from: w.provider);
+    }
+    for (final b in batteries) {
+      final ends = b.warrantyExpiry;
+      if (b.vehicleId != v.id || b.removalDate != null || ends == null) {
+        continue;
+      }
+      final logged = covers.any(
+        (w) =>
+            w.warrantyType == WarrantyType.battery &&
+            daysUntil(w.expiryDate, ends) == 0,
+      );
+      if (!logged) warrantyEnds(v, 'Battery warranty', ends);
     }
 
     final own = serviceVisits.where((s) => s.vehicleId == v.id);
