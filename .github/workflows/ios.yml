@@ -1,0 +1,69 @@
+name: iOS build
+
+# Started by hand: macOS minutes count tenfold on a private repository.
+on:
+  workflow_dispatch:
+    inputs:
+      simulator:
+        description: Also open the app on an iPhone simulator and take a screenshot
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.1
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - run: flutter --version && xcodebuild -version
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Build for iPhone, unsigned
+        run: flutter build ios --release --no-codesign
+
+      - name: Pack the IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R build/ios/iphoneos/Runner.app "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$GITHUB_WORKSPACE/mileward-unsigned.ipa" Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mileward-ios-unsigned
+          path: mileward-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Open on a simulator
+        if: inputs.simulator
+        run: |
+          flutter build ios --simulator --debug
+          id=$(xcrun simctl list devices available | grep iPhone | grep -oE '[0-9A-F-]{36}' | head -1)
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id"
+          xcrun simctl install "$id" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch "$id" io.github.denlopen.mileward
+          sleep 40
+          xcrun simctl io "$id" screenshot simulator.png
+          # Fails if the app has closed by itself.
+          xcrun simctl spawn "$id" launchctl list | grep io.github.denlopen.mileward
+
+      - uses: actions/upload-artifact@v7
+        if: always() && inputs.simulator
+        with:
+          name: simulator-screenshot
+          path: simulator.png
+          retention-days: 14

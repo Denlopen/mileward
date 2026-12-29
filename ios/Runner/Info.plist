@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of a receipt, pump or odometer to fill in its numbers. Photos stay on this phone.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pick a photo of a receipt, pump or odometer to fill in its numbers. Photos stay on this phone.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
