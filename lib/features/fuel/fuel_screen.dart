@@ -13,6 +13,7 @@ import '../dashboard/glance_logic.dart';
 import '../../widgets/grouped.dart';
 import '../../design/dates.dart';
 import '../insights/insights_logic.dart';
+import '../../widgets/text_fit.dart';
 
 final _month = DateFormat('MMMM');
 final _monthYear = DateFormat('MMMM yyyy');
@@ -203,21 +204,18 @@ class _CostPerKmCard extends StatelessWidget {
         children: [
           CardLabel('Cost per ${units.perDistance}'),
           const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: BigFigure(
-                  moneyOf(context).perKm(units.costPer(perKm.perKm)),
-                  prefix: moneyOf(context).symbol,
-                  size: 58,
-                ),
-              ),
-              Text(
-                'over ${units.distance(perKm.distanceKm)}',
-                style: text.bodySmall,
-              ),
-            ],
+          SideBySide(
+            gap: 8,
+            align: WrapCrossAlignment.end,
+            left: BigFigure(
+              moneyOf(context).perKm(units.costPer(perKm.perKm)),
+              prefix: moneyOf(context).symbol,
+              size: 58,
+            ),
+            right: Text(
+              'over ${units.distance(perKm.distanceKm)}',
+              style: text.bodySmall,
+            ),
           ),
           if (trend != null) ...[
             const SizedBox(height: 6),

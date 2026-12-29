@@ -14,6 +14,7 @@ import 'cover_logic.dart';
 import 'insurance_form_screen.dart';
 import '../../design/dates.dart';
 import 'road_tax_form_screen.dart';
+import '../../widgets/text_fit.dart';
 
 /// The current insurance policy in detail, Renew, and past policies.
 class InsuranceScreen extends ConsumerWidget {
@@ -274,8 +275,6 @@ class _CoverDetail extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   [?note, fmtDayMonth.format(expiry)].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: text.bodySmall,
                 ),
                 const SizedBox(height: 18),
@@ -293,26 +292,9 @@ class _CoverDetail extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        fmtDate.format(start),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall,
-                      ),
-                    ),
-                    const Spacer(),
-                    Flexible(
-                      child: Text(
-                        fmtDate.format(expiry),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall,
-                      ),
-                    ),
-                  ],
+                SideBySide(
+                  left: Text(fmtDate.format(start), style: text.bodySmall),
+                  right: Text(fmtDate.format(expiry), style: text.bodySmall),
                 ),
               ],
             ),
@@ -417,6 +399,11 @@ class _DetailRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = MilewardColors.of(context);
+    final name = Text(
+      label,
+      style: text.bodyLarge?.copyWith(color: colors.secondaryLabel),
+    );
+    final shown = Text(value, textAlign: TextAlign.end, style: text.bodyLarge);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: divider
@@ -425,23 +412,17 @@ class _DetailRow extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 13),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: text.bodyLarge?.copyWith(color: colors.secondaryLabel),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                style: text.bodyLarge,
+        // A long number gets its own line before it is broken up.
+        child: largeText(context)
+            ? SideBySide(gap: 16, left: name, right: shown)
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  name,
+                  const SizedBox(width: 16),
+                  Expanded(child: shown),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -14,6 +14,7 @@ import '../../widgets/grouped.dart';
 import '../../design/dates.dart';
 import 'service_due.dart';
 import 'service_form_logic.dart';
+import '../../widgets/text_fit.dart';
 
 /// History tab: what servicing has cost, then every visit on a timeline
 /// by date, newest first, one card per year.
@@ -265,55 +266,51 @@ class _TimelineRow extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 13),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(visitTitle(e), style: text.bodyLarge),
-                          const SizedBox(height: 2),
-                          if (e.odometerKm != null)
-                            Text(
-                              unitsOf(context).distance(e.odometerKm!),
-                              style: text.bodySmall,
-                            ),
-                          if (counting)
-                            Text(
-                              'Next ${[if (e.nextDueKm != null) unitsOf(context).distance(e.nextDueKm!), if (e.nextDueDate != null) fmtDate.format(e.nextDueDate!)].join(' or ')}',
-                              style: text.bodySmall,
-                            ),
-                          if (note != null && note.isNotEmpty)
-                            Text(
-                              note,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall,
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (e.cost != null) ...[
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            moneyOf(context).text(e.cost!),
-                            style: text.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          if (discount > 0)
-                            Text(
-                              '${moneyOf(context).text(discount)} off',
-                              style: text.bodySmall,
-                            ),
-                        ],
-                      ),
+                child: SideBySide(
+                  left: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(visitTitle(e), style: text.bodyLarge),
+                      const SizedBox(height: 2),
+                      if (e.odometerKm != null)
+                        Text(
+                          unitsOf(context).distance(e.odometerKm!),
+                          style: text.bodySmall,
+                        ),
+                      if (counting)
+                        Text(
+                          'Next ${[if (e.nextDueKm != null) unitsOf(context).distance(e.nextDueKm!), if (e.nextDueDate != null) fmtDate.format(e.nextDueDate!)].join(' or ')}',
+                          style: text.bodySmall,
+                        ),
+                      if (note != null && note.isNotEmpty)
+                        Text(
+                          note,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall,
+                        ),
                     ],
-                  ],
+                  ),
+                  right: e.cost == null
+                      ? null
+                      : Column(
+                          crossAxisAlignment: largeText(context)
+                              ? CrossAxisAlignment.start
+                              : CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              moneyOf(context).text(e.cost!),
+                              style: text.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            if (discount > 0)
+                              Text(
+                                '${moneyOf(context).text(discount)} off',
+                                style: text.bodySmall,
+                              ),
+                          ],
+                        ),
                 ),
               ),
             ),

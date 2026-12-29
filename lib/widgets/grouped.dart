@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 import 'bento.dart' show GlassPanel, OnSheet, solidGlass;
 import 'card_expand.dart';
+import 'text_fit.dart';
 
 /// Shared building blocks for the minimal, Apple-like look: a large page
 /// title, section headings, and grouped inset lists with hairlines.
@@ -175,51 +176,55 @@ class GroupedTile extends StatelessWidget {
                 const SizedBox(width: 14),
               ],
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(title, style: text.bodyLarge),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(subtitle!, style: text.bodySmall),
-                      ),
-                    if (note != null)
-                      Text(
-                        note!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall,
-                      ),
-                  ],
-                ),
-              ),
-              if (value != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Column(
+                child: SideBySide(
+                  gap: 8,
+                  align: WrapCrossAlignment.center,
+                  left: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
-                        value!,
-                        style: text.bodyMedium?.copyWith(
-                          color: danger
-                              ? colors.danger
-                              : (valueEmphasis
-                                    ? scheme.onSurface
-                                    : colors.secondaryLabel),
-                          fontWeight: danger || valueEmphasis
-                              ? FontWeight.w600
-                              : FontWeight.w400,
+                      Text(title, style: text.bodyLarge),
+                      if (subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(subtitle!, style: text.bodySmall),
                         ),
-                      ),
-                      if (valueCaption != null)
-                        Text(valueCaption!, style: text.bodySmall),
+                      if (note != null)
+                        Text(
+                          note!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall,
+                        ),
                     ],
                   ),
+                  right: value == null
+                      ? null
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: largeText(context)
+                              ? CrossAxisAlignment.start
+                              : CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              value!,
+                              style: text.bodyMedium?.copyWith(
+                                color: danger
+                                    ? colors.danger
+                                    : (valueEmphasis
+                                          ? scheme.onSurface
+                                          : colors.secondaryLabel),
+                                fontWeight: danger || valueEmphasis
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                            if (valueCaption != null)
+                              Text(valueCaption!, style: text.bodySmall),
+                          ],
+                        ),
                 ),
+              ),
               if (trailing != null)
                 Padding(
                   padding: const EdgeInsets.only(left: 8),

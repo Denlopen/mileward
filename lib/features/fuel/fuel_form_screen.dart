@@ -24,6 +24,7 @@ import '../more/currency.dart';
 import '../more/units.dart';
 import '../service/service_form_logic.dart' show validateCost;
 import '../../widgets/units_scope.dart';
+import '../../widgets/text_fit.dart';
 
 /// Add ([logId] null) or edit an existing fuel log.
 class FuelFormScreen extends ConsumerStatefulWidget {
@@ -322,54 +323,46 @@ class _FuelFormScreenState extends ConsumerState<FuelFormScreen> {
           FormGroup(
             header: 'Amount and price',
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      controller: _volume,
-                      decoration: fieldDeco(
-                        _units.gallons ? 'Gallons' : 'Litres',
-                        suffix: _units.volumeUnit,
-                        helper: _fromTotal && _volume.text.isNotEmpty
-                            ? 'From the total'
-                            : 'Amount pumped',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      textInputAction: TextInputAction.next,
-                      validator: (raw) => validateVolume(raw, _units),
-                      onChanged: _typedVolume,
-                    ),
+              FieldPair(
+                leftFlex: 2,
+                rightFlex: 3,
+                left: TextFormField(
+                  controller: _volume,
+                  decoration: fieldDeco(
+                    _units.gallons ? 'Gallons' : 'Litres',
+                    suffix: _units.volumeUnit,
+                    helper: _fromTotal && _volume.text.isNotEmpty
+                        ? 'From the total'
+                        : 'Amount pumped',
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 3,
-                    child: ListenableBuilder(
-                      listenable: _price,
-                      builder: (context, _) => TextFormField(
-                        controller: _price,
-                        focusNode: _priceFocus,
-                        decoration: fieldDeco(
-                          'Price per ${_units.volumeWord}',
-                          suffix: _money.symbol,
-                          helper: _carried != null && _price.text == _carried
-                              ? 'Same as last time'
-                              : 'What you pay per ${_units.volumeWord}',
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textInputAction: TextInputAction.next,
-                        validator: _checkPrice,
-                        onTap: _tapPrice,
-                        onChanged: (_) => setState(_workOut),
-                      ),
-                    ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
-                ],
+                  textInputAction: TextInputAction.next,
+                  validator: (raw) => validateVolume(raw, _units),
+                  onChanged: _typedVolume,
+                ),
+                right: ListenableBuilder(
+                  listenable: _price,
+                  builder: (context, _) => TextFormField(
+                    controller: _price,
+                    focusNode: _priceFocus,
+                    decoration: fieldDeco(
+                      'Price per ${_units.volumeWord}',
+                      suffix: _money.symbol,
+                      helper: _carried != null && _price.text == _carried
+                          ? 'Same as last time'
+                          : 'What you pay per ${_units.volumeWord}',
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    textInputAction: TextInputAction.next,
+                    validator: _checkPrice,
+                    onTap: _tapPrice,
+                    onChanged: (_) => setState(_workOut),
+                  ),
+                ),
               ),
               TextFormField(
                 controller: _total,

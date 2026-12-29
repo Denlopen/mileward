@@ -18,6 +18,7 @@ import 'vehicle_form_logic.dart';
 import '../more/units.dart';
 import '../../design/units.dart';
 import '../../widgets/form_group.dart';
+import '../../widgets/text_fit.dart';
 
 /// Add a vehicle ([vehicleId] null) or edit an existing one.
 class VehicleFormScreen extends ConsumerStatefulWidget {
@@ -218,57 +219,41 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
                     _kind = k;
                   }),
                 ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _make,
-                      decoration: fieldDeco('Make', hint: 'Brand name'),
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.next,
-                      validator: (v) => validateRequired(v, 'make'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _model,
-                      decoration: fieldDeco('Model', hint: 'Model name'),
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.next,
-                      validator: (v) => validateRequired(v, 'model'),
-                    ),
-                  ),
-                ],
+              FieldPair(
+                left: TextFormField(
+                  controller: _make,
+                  decoration: fieldDeco('Make', hint: 'Brand name'),
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => validateRequired(v, 'make'),
+                ),
+                right: TextFormField(
+                  controller: _model,
+                  decoration: fieldDeco('Model', hint: 'Model name'),
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) => validateRequired(v, 'model'),
+                ),
               ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextFormField(
-                      controller: _plate,
-                      decoration: fieldDeco('Plate number', hint: 'ABC 1234'),
-                      textCapitalization: TextCapitalization.characters,
-                      textInputAction: TextInputAction.next,
-                      forceErrorText: _plateError,
-                      validator: validatePlate,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      controller: _year,
-                      decoration: fieldDeco('Year', hint: '2020'),
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      textInputAction: TextInputAction.next,
-                      validator: validateYear,
-                    ),
-                  ),
-                ],
+              FieldPair(
+                leftFlex: 3,
+                rightFlex: 2,
+                left: TextFormField(
+                  controller: _plate,
+                  decoration: fieldDeco('Plate number', hint: 'ABC 1234'),
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.next,
+                  forceErrorText: _plateError,
+                  validator: validatePlate,
+                ),
+                right: TextFormField(
+                  controller: _year,
+                  decoration: fieldDeco('Year', hint: '2020'),
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  textInputAction: TextInputAction.next,
+                  validator: validateYear,
+                ),
               ),
               TextFormField(
                 controller: _nickname,
@@ -284,14 +269,10 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
           FormGroup(
             header: 'Fuel and odometer',
             children: [
-              SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final f in fuels)
-                    ButtonSegment(value: f, label: Text(fuelTypes[f]!)),
-                ],
-                selected: {_fuel},
-                onSelectionChanged: (s) => setState(() => _fuel = s.first),
+              ChoiceRow(
+                options: {for (final f in fuels) f: fuelTypes[f]!},
+                selected: _fuel,
+                onChanged: (f) => setState(() => _fuel = f),
               ),
               OdometerField(
                 controller: _odometer,

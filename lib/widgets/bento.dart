@@ -12,6 +12,7 @@ import '../theme.dart';
 
 import 'card_expand.dart';
 import 'spring_card.dart' show PullToClose;
+import 'text_fit.dart';
 
 /// Building blocks for the bento layout: glass cards of mixed sizes, a
 /// Malaysian-style plate, a faint glow of the car's colour, and small
@@ -458,7 +459,10 @@ class PlateBadge extends StatelessWidget {
       label: 'Plate $plate',
       excludeSemantics: true,
       child: Container(
-        height: large ? 32 : 22,
+        // Room around the letters, whatever the text size.
+        height:
+            MediaQuery.textScalerOf(context).scale(large ? 18 : 12.5) +
+            (large ? 14 : 9.5),
         padding: EdgeInsets.symmetric(horizontal: large ? 12 : 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
@@ -1456,63 +1460,69 @@ class BentoListRow extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 13),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: text.bodyLarge?.copyWith(
-                        color: muted ? colors.secondaryLabel : null,
-                      ),
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(subtitle, style: text.bodySmall),
-                    ],
-                    if (note != null && note!.isNotEmpty)
-                      Text(
-                        note!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall,
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              if (dot != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 7, right: 6),
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: dot,
-                      shape: BoxShape.circle,
-                    ),
+          child: SideBySide(
+            left: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: text.bodyLarge?.copyWith(
+                    color: muted ? colors.secondaryLabel : null,
                   ),
                 ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    value,
-                    style: text.bodyMedium?.copyWith(
-                      color: danger
-                          ? colors.danger
-                          : (muted ? colors.secondaryLabel : null),
-                      fontWeight: danger ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                  if (valueCaption != null)
-                    Text(valueCaption!, style: text.bodySmall),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: text.bodySmall),
                 ],
-              ),
-            ],
+                if (note != null && note!.isNotEmpty)
+                  Text(
+                    note!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall,
+                  ),
+              ],
+            ),
+            right: value.isEmpty && dot == null && valueCaption == null
+                ? null
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (dot != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 7, right: 6),
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: dot,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      Column(
+                        crossAxisAlignment: largeText(context)
+                            ? CrossAxisAlignment.start
+                            : CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            value,
+                            style: text.bodyMedium?.copyWith(
+                              color: danger
+                                  ? colors.danger
+                                  : (muted ? colors.secondaryLabel : null),
+                              fontWeight: danger
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                          if (valueCaption != null)
+                            Text(valueCaption!, style: text.bodySmall),
+                        ],
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),

@@ -19,6 +19,7 @@ import '../../design/dates.dart';
 import 'tyre_form_logic.dart';
 import 'tyres_screen.dart' show pairNote, tyreAgeText;
 import 'warranty_form_screen.dart';
+import '../../widgets/text_fit.dart';
 
 /// Health tab: the vehicle from above with its tyres and battery, then cover
 /// (insurance, road tax, warranties) as cards, then past items.
@@ -152,10 +153,15 @@ class HealthScreen extends ConsumerWidget {
       ),
       const SizedBox(height: 12),
       _Header('Cover'),
-      BentoRow(
-        left: _InsuranceCard(insurance: insurance, vehicleId: id, now: now),
-        right: _RoadTaxCard(roadTax: roadTax, vehicleId: id, now: now),
-      ),
+      if (largeText(context)) ...[
+        _InsuranceCard(insurance: insurance, vehicleId: id, now: now),
+        const SizedBox(height: 12),
+        _RoadTaxCard(roadTax: roadTax, vehicleId: id, now: now),
+      ] else
+        BentoRow(
+          left: _InsuranceCard(insurance: insurance, vehicleId: id, now: now),
+          right: _RoadTaxCard(roadTax: roadTax, vehicleId: id, now: now),
+        ),
       const SizedBox(height: 12),
       _WarrantyCard(warranties: warranties, vehicleId: id, now: now),
       if (past.isNotEmpty) ...[
@@ -454,7 +460,7 @@ class _Entry extends StatelessWidget {
             ],
             Text(
               note,
-              maxLines: 1,
+              maxLines: largeText(context) ? 3 : 1,
               overflow: TextOverflow.ellipsis,
               style: text.bodySmall,
             ),
@@ -592,7 +598,7 @@ class _CoverCard extends StatelessWidget {
           for (final l in lines)
             Text(
               l,
-              maxLines: 1,
+              maxLines: largeText(context) ? 3 : 2,
               overflow: TextOverflow.ellipsis,
               style: text.bodySmall,
             ),

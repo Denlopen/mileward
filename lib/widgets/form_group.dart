@@ -269,8 +269,14 @@ InputDecoration fieldDeco(
   String? suffix,
   String? helper,
 }) => InputDecoration(
-  labelText: label,
+  // Shrinks rather than ends in "…" when the text size is large.
+  label: FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(label),
+  ),
   hintText: hint,
+  hintMaxLines: 2,
   suffixText: suffix,
   helperText: helper,
 );

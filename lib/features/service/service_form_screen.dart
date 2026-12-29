@@ -22,6 +22,7 @@ import '../more/units.dart';
 import '../../design/units.dart';
 import '../../widgets/form_group.dart';
 import '../../design/dates.dart';
+import '../../widgets/text_fit.dart';
 
 /// Add ([logId] null) or edit an existing service visit.
 class ServiceFormScreen extends ConsumerStatefulWidget {
@@ -353,42 +354,34 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
           FormGroup(
             header: 'Cost and discount',
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _cost,
-                      decoration: fieldDeco(
-                        'Cost (optional)',
-                        suffix: _money.symbol,
-                        helper: 'Total before discount',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      textInputAction: TextInputAction.next,
-                      validator: (raw) => validateCost(raw, _money),
-                    ),
+              FieldPair(
+                left: TextFormField(
+                  controller: _cost,
+                  decoration: fieldDeco(
+                    'Cost (optional)',
+                    suffix: _money.symbol,
+                    helper: 'Total before discount',
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _discount,
-                      decoration: fieldDeco(
-                        'Discount',
-                        suffix: _money.symbol,
-                        helper: 'Optional',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      textInputAction: TextInputAction.next,
-                      validator: (raw) =>
-                          validateDiscount(raw, _money, costRaw: _cost.text),
-                    ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
-                ],
+                  textInputAction: TextInputAction.next,
+                  validator: (raw) => validateCost(raw, _money),
+                ),
+                right: TextFormField(
+                  controller: _discount,
+                  decoration: fieldDeco(
+                    'Discount',
+                    suffix: _money.symbol,
+                    helper: 'Optional',
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  textInputAction: TextInputAction.next,
+                  validator: (raw) =>
+                      validateDiscount(raw, _money, costRaw: _cost.text),
+                ),
               ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -531,7 +524,11 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     return Align(
       alignment: Alignment.centerLeft,
       child: ActionChip(
-        label: Text('Same as last time: ${parts.join(' or ')}'),
+        label: Text(
+          'Same as last time: ${parts.join(' or ')}',
+          softWrap: true,
+          maxLines: 3,
+        ),
         onPressed: () => setState(() {
           if (km != null) _nextKm.text = '${_units.fromKm(at! + km)}';
           if (months != null) _nextDate = addMonths(_date, months);

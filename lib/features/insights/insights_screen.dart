@@ -11,6 +11,7 @@ import 'care_score.dart';
 import '../../widgets/grouped.dart';
 import 'insights_logic.dart';
 import '../../widgets/spring_card.dart';
+import '../../widgets/text_fit.dart';
 
 /// Where the active vehicle's money goes: totals by category, service
 /// spend by type, spend over time and fuel cost per km.
@@ -392,24 +393,29 @@ class _ShareRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text(label, style: theme.textTheme.bodyLarge)),
-              Text(
-                moneyOf(context).text(value),
-                style: theme.textTheme.bodyLarge,
-              ),
-              SizedBox(
-                width: 48,
-                child: Text(
-                  '${(share * 100).round()}%',
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+          SideBySide(
+            gap: 0,
+            align: WrapCrossAlignment.center,
+            left: Text(label, style: theme.textTheme.bodyLarge),
+            right: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  moneyOf(context).text(value),
+                  style: theme.textTheme.bodyLarge,
+                ),
+                SizedBox(
+                  width: MediaQuery.textScalerOf(context).scale(48),
+                  child: Text(
+                    '${(share * 100).round()}%',
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           ClipRRect(
@@ -439,8 +445,9 @@ class _Bars extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final max = values.fold<double>(0, (m, v) => v > m ? v : m);
-    return SizedBox(
-      height: _maxHeight + 24,
+    return ConstrainedBox(
+      // Taller when the labels are.
+      constraints: const BoxConstraints(minHeight: _maxHeight + 24),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -449,7 +456,7 @@ class _Bars extends StatelessWidget {
               child: Tooltip(
                 message: '${labels[i]}: ${moneyOf(context).text(values[i])}',
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
                       height: max > 0 ? _maxHeight * values[i] / max : 0,

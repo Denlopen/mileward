@@ -23,6 +23,7 @@ import '../service/service_form_logic.dart';
 import '../vehicles/kind_picker.dart';
 import '../vehicles/vehicle_form_logic.dart';
 import 'welcome_view.dart' show welcomeSkippedProvider;
+import '../../widgets/text_fit.dart';
 
 /// First-time setup: the vehicle, its colour, its last service, then its insurance
 /// and road tax, so Home has something to count down from the start. Every
@@ -282,29 +283,21 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 _kind = k;
               }),
             ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _make,
-                    decoration: fieldDeco('Make', hint: 'Brand name'),
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    validator: (v) => validateRequired(v, 'make'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _model,
-                    decoration: fieldDeco('Model', hint: 'Model name'),
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    validator: (v) => validateRequired(v, 'model'),
-                  ),
-                ),
-              ],
+            FieldPair(
+              left: TextFormField(
+                controller: _make,
+                decoration: fieldDeco('Make', hint: 'Brand name'),
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                validator: (v) => validateRequired(v, 'make'),
+              ),
+              right: TextFormField(
+                controller: _model,
+                decoration: fieldDeco('Model', hint: 'Model name'),
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                validator: (v) => validateRequired(v, 'model'),
+              ),
             ),
             TextFormField(
               controller: _plate,

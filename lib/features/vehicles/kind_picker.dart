@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/vehicle_kind.dart';
+import '../../widgets/text_fit.dart';
 
-/// What is being added: one tile for each kind of vehicle, in a single row.
+/// What is being added: one tile for each kind of vehicle, in a single row,
+/// or two when the text is large.
 class KindPicker extends StatelessWidget {
   const KindPicker({super.key, required this.kind, required this.onChanged});
   final VehicleKind kind;
@@ -11,22 +13,31 @@ class KindPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
-    // As tall as the tallest, however far a long name has shrunk.
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
-        children: [
-          for (final k in VehicleKind.values)
-            Expanded(
-              child: _KindTile(
-                kind: k,
-                selected: kind == k,
-                onTap: () => onChanged(k),
-              ),
+    child: Column(
+      spacing: 8,
+      children: [
+        for (final row
+            in largeText(context)
+                ? [VehicleKind.values.take(2), VehicleKind.values.skip(2)]
+                : [VehicleKind.values])
+          // As tall as the tallest, however far a long name has shrunk.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                for (final k in row)
+                  Expanded(
+                    child: _KindTile(
+                      kind: k,
+                      selected: kind == k,
+                      onTap: () => onChanged(k),
+                    ),
+                  ),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     ),
   );
 }

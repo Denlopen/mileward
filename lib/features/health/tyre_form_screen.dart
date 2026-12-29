@@ -16,6 +16,7 @@ import '../../widgets/bento.dart';
 import '../../widgets/delete_section.dart';
 import '../../widgets/form_group.dart';
 import 'tyre_form_logic.dart';
+import '../../widgets/text_fit.dart';
 
 /// Add tyres ([tyreId] null) or edit one.
 ///
@@ -328,19 +329,12 @@ class _TyreFormScreenState extends ConsumerState<TyreFormScreen> {
               header: 'Position on vehicle',
               footer: _moveNote,
               children: [
-                SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: [
-                    for (final p in _kind.wheels)
-                      ButtonSegment(
-                        value: p,
-                        label: Text(wheelLabel(p, short: true)),
-                      ),
-                  ],
-                  selected: {?_position},
-                  emptySelectionAllowed: _position == null,
-                  onSelectionChanged: (s) =>
-                      setState(() => _position = s.first),
+                ChoiceRow(
+                  options: {
+                    for (final p in _kind.wheels) p: wheelLabel(p, short: true),
+                  },
+                  selected: _position,
+                  onChanged: (p) => setState(() => _position = p),
                 ),
               ],
             )
