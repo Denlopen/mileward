@@ -60,6 +60,27 @@ void main() {
     null,
     null,
   );
+  reads(
+    'points that were missed, when all three add up',
+    'RM   3920\nLitres.   15077\nPRICE PER LITRE\n2.600',
+    15.077,
+    2.6,
+    39.2,
+  );
+  reads(
+    'points that were missed, and a misread digit: no guess',
+    'RM\n3920\n15.01   LITRE\n260   RM / LITRE',
+    null,
+    null,
+    null,
+  );
+  reads(
+    'a missed point with nothing to check it against',
+    'Litres\n15077',
+    null,
+    null,
+    null,
+  );
   reads('only the price', 'PRICE PER LITRE\n2.600', null, null, null);
   reads('only the litres', 'Litres\n15.077', 15.077, null, null);
   reads(
