@@ -48,14 +48,16 @@ The app is in English only for now.
   only backups are the files you export or share yourself, so make one before you
   change phones or uninstall the app. When you share one, the app you pick does
   the uploading.
-- Receipt, pump and dashboard photos are read on the phone by
-  [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s models, which are open
-  source and work offline.
+- Receipt, pump and dashboard photos are read on the phone and work offline: on
+  Android by [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s open source
+  models, and on an iPhone by Apple's Vision, which is built into iOS.
 
 ## Status
 
-Android only for now. There is no ready-made download yet, so you need to build
-it yourself.
+Works on Android and iPhone. There is no ready-made download yet, so you need to
+build it yourself. An iPhone build needs a Mac, or the "iOS build" workflow in
+`.github/workflows/ios.yml`, which makes an unsigned app for you to sign and
+install.
 
 ## Building
 
