@@ -54,10 +54,14 @@ The app is in English only for now.
 
 ## Status
 
-Works on Android and iPhone. There is no ready-made download yet, so you need to
-build it yourself. An iPhone build needs a Mac, or the "iOS build" workflow in
-`.github/workflows/ios.yml`, which makes an unsigned app for you to sign and
-install.
+Works on Android and iPhone.
+
+- **Android:** download the APK from the
+  [latest release](https://github.com/Denlopen/mileward/releases/latest). It is
+  for 64-bit ARM phones, which covers most Android phones in use.
+- **iPhone:** there is no ready-made download, so you need to build it yourself.
+  That needs a Mac, or the "iOS build" workflow in `.github/workflows/ios.yml`,
+  which makes an unsigned app for you to sign and install.
 
 ## Building
 
